@@ -9,8 +9,10 @@ from delta_trace_db.query.nodes.comparison_node import (
     FieldLessThan,
     FieldLessThanOrEqual,
 )
+from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.logical_node import AndNode, OrNode, NotNode
 from delta_trace_db.query.nodes.query_node import QueryNode
+from delta_trace_db.query.sort.single_sort import SingleSort
 
 
 # --------------------------
@@ -153,3 +155,68 @@ def test_from_dict_complex_not_or_node():
     assert isinstance(restored, NotNode)
     assert restored.evaluate({'x': False, 'y': 10})  # NOT(FALSE OR FALSE) = TRUE
     assert not restored.evaluate({'x': True, 'y': 10})  # NOT(TRUE OR FALSE) = FALSE
+
+
+# --------------------------
+# EnumValueType.stringIgnoreCase_
+# --------------------------
+
+def test_string_ignore_case_equals():
+    node = FieldEquals('status', 'active', v_type=EnumValueType.stringIgnoreCase_)
+    assert node.evaluate({'status': 'active'})
+    assert node.evaluate({'status': 'Active'})
+    assert node.evaluate({'status': 'ACTIVE'})
+    assert not node.evaluate({'status': 'inactive'})
+
+def test_string_ignore_case_not_equals():
+    node = FieldNotEquals('status', 'active', v_type=EnumValueType.stringIgnoreCase_)
+    assert not node.evaluate({'status': 'Active'})
+    assert not node.evaluate({'status': 'ACTIVE'})
+    assert node.evaluate({'status': 'inactive'})
+
+def test_string_ignore_case_greater_than():
+    node = FieldGreaterThan('name', 'b', v_type=EnumValueType.stringIgnoreCase_)
+    assert node.evaluate({'name': 'C'})
+    assert node.evaluate({'name': 'c'})
+    assert not node.evaluate({'name': 'A'})
+    assert not node.evaluate({'name': 'b'})
+
+def test_string_ignore_case_greater_than_or_equal():
+    node = FieldGreaterThanOrEqual('name', 'b', v_type=EnumValueType.stringIgnoreCase_)
+    assert node.evaluate({'name': 'B'})
+    assert node.evaluate({'name': 'C'})
+    assert not node.evaluate({'name': 'A'})
+
+def test_string_ignore_case_less_than():
+    node = FieldLessThan('name', 'b', v_type=EnumValueType.stringIgnoreCase_)
+    assert node.evaluate({'name': 'A'})
+    assert node.evaluate({'name': 'a'})
+    assert not node.evaluate({'name': 'B'})
+    assert not node.evaluate({'name': 'C'})
+
+def test_string_ignore_case_less_than_or_equal():
+    node = FieldLessThanOrEqual('name', 'b', v_type=EnumValueType.stringIgnoreCase_)
+    assert node.evaluate({'name': 'B'})
+    assert node.evaluate({'name': 'A'})
+    assert not node.evaluate({'name': 'C'})
+
+def test_string_ignore_case_serialization():
+    node = FieldEquals('status', 'active', v_type=EnumValueType.stringIgnoreCase_)
+    json_str = json.dumps(node.to_dict())
+    restored = FieldEquals.from_dict(json.loads(json_str))
+    assert restored.evaluate({'status': 'ACTIVE'})
+    assert not restored.evaluate({'status': 'inactive'})
+
+def test_single_sort_string_ignore_case():
+    import functools
+    items = [
+        {'name': 'banana'},
+        {'name': 'Apple'},
+        {'name': 'cherry'},
+        {'name': 'APRICOT'},
+    ]
+    sort = SingleSort(field='name', v_type=EnumValueType.stringIgnoreCase_)
+    comparator = sort.get_comparator()
+    sorted_items = sorted(items, key=functools.cmp_to_key(comparator))
+    names = [item['name'] for item in sorted_items]
+    assert names == ['Apple', 'APRICOT', 'banana', 'cherry']

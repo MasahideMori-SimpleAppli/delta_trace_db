@@ -133,6 +133,8 @@ class SingleSort(AbstractSort):
                 raise Exception("Cannot convert value to bool")
             case EnumValueType.string_:
                 return str(value)
+            case EnumValueType.stringIgnoreCase_:
+                return str(value).lower()
             case EnumValueType.auto_:
                 return value
             case _:

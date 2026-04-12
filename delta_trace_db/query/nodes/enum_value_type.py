@@ -14,3 +14,4 @@ class EnumValueType(Enum):
     floatEpsilon12_ = "floatEpsilon12_"  # Tolerance 1e-12
     boolean_ = "boolean_"
     string_ = "string_"
+    stringIgnoreCase_ = "stringIgnoreCase_"

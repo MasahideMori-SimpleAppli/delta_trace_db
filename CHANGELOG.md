@@ -1,3 +1,8 @@
+## 0.1.5 (2026-04-12)
+
+* Added `stringIgnoreCase_` to `EnumValueType`. When this type is used, string comparison is performed after converting both values to lowercase.
+* Added test cases for `stringIgnoreCase_` in comparison nodes and `SingleSort`. These are test-only additions with no impact on library behavior.
+
 ## 0.1.3
 
 * Added information about corporate/enterprise support in the README.

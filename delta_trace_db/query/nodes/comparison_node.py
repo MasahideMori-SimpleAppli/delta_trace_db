@@ -62,6 +62,8 @@ class FieldEquals(QueryNode):
                     return str(f_value).lower() == str(self.value).lower()
                 case EnumValueType.string_:
                     return str(f_value) == str(self.value)
+                case EnumValueType.stringIgnoreCase_:
+                    return str(f_value).lower() == str(self.value).lower()
         except Exception:
             return False
 
@@ -131,6 +133,8 @@ class FieldNotEquals(QueryNode):
                     return str(f_value).lower() != str(self.value).lower()
                 case EnumValueType.string_:
                     return str(f_value) != str(self.value)
+                case EnumValueType.stringIgnoreCase_:
+                    return str(f_value).lower() != str(self.value).lower()
         except Exception:
             return False
 
@@ -202,6 +206,8 @@ class FieldGreaterThan(QueryNode):
                     return float(str(f_value)) - float(self.value) > 1e-12
                 case EnumValueType.string_:
                     return str(f_value) > str(self.value)
+                case EnumValueType.stringIgnoreCase_:
+                    return str(f_value).lower() > str(self.value).lower()
                 case EnumValueType.auto_:
                     return f_value > self.value
                 case EnumValueType.boolean_:
@@ -277,6 +283,8 @@ class FieldLessThan(QueryNode):
                     return float(self.value) - float(str(f_value)) > 1e-12
                 case EnumValueType.string_:
                     return str(f_value) < str(self.value)
+                case EnumValueType.stringIgnoreCase_:
+                    return str(f_value).lower() < str(self.value).lower()
                 case EnumValueType.auto_:
                     return f_value < self.value
                 case EnumValueType.boolean_:
@@ -352,6 +360,8 @@ class FieldGreaterThanOrEqual(QueryNode):
                     return float(str(f_value)) - float(self.value) >= -1e-12
                 case EnumValueType.string_:
                     return str(f_value) >= str(self.value)
+                case EnumValueType.stringIgnoreCase_:
+                    return str(f_value).lower() >= str(self.value).lower()
                 case EnumValueType.auto_:
                     return f_value >= self.value
                 case EnumValueType.boolean_:
@@ -427,6 +437,8 @@ class FieldLessThanOrEqual(QueryNode):
                     return float(self.value) - float(str(f_value)) >= -1e-12
                 case EnumValueType.string_:
                     return str(f_value) <= str(self.value)
+                case EnumValueType.stringIgnoreCase_:
+                    return str(f_value).lower() <= str(self.value).lower()
                 case EnumValueType.auto_:
                     return f_value <= self.value
                 case EnumValueType.boolean_:
