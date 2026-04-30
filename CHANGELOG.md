@@ -1,3 +1,8 @@
+## 0.1.6 (2026-04-30)
+
+* Fixed `Cause.from_dict` to explicitly wrap `confidenceScore` with `float()`,
+  preventing silent int retention when JSON-decoded values are integers.
+
 ## 0.1.5 (2026-04-12)
 
 * Added `stringIgnoreCase_` to `EnumValueType`. When this type is used, string comparison is performed after converting both values to lowercase.

@@ -76,7 +76,7 @@ class Cause(CloneableFile):
             why=src["why"],
             from_=src["from"],
             context=src.get("context"),
-            confidence_score=src.get("confidenceScore", 1.0),
+            confidence_score=float(src.get("confidenceScore", 1.0)),
         )
 
     @override
