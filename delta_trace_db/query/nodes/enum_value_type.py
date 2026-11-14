@@ -15,3 +15,5 @@ class EnumValueType(Enum):
     boolean_ = "boolean_"
     string_ = "string_"
     stringIgnoreCase_ = "stringIgnoreCase_"
+    decimal_ = "decimal_"  # simple_portable_numeric PortableDecimal
+    rational_ = "rational_"  # simple_portable_numeric PortableRational

@@ -16,6 +16,8 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 - **クラスをそのまま保存・検索**（モデルクラス＝DB構造）
 - 約 10 万件レベルでも高速な検索性能
 - クエリ自体がクラスなので操作ログとして保存可能
+- DartとPythonで同一結果になる、10進数・有理数の正確な比較とソート  
+  （`EnumValueType.decimal_` / `rational_`。[simple_portable_numeric](https://pub.dev/packages/simple_portable_numeric) を使用）
 - フロントエンド用にはDart 版があります。  
   → https://pub.dev/packages/delta_trace_db
 - DB の内容を編集できる GUI ツールもあります。  

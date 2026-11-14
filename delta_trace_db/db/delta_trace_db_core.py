@@ -448,6 +448,8 @@ class DeltaTraceDatabase(CloneableFile):
                         self.remove_collection(name=q.target)
                     case EnumQueryType.merge:
                         r = self._execute_merge_query(q=q)
+                    case EnumQueryType.aggregate:
+                        r = col.aggregate(q)
                 # must_affect_at_least_oneの判定。
                 if q.type in (
                         EnumQueryType.add,

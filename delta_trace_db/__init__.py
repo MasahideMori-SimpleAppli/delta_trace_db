@@ -51,7 +51,14 @@ from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.transaction_query_result import TransactionQueryResult
 from delta_trace_db.query.util_query import UtilQuery
 
-# --- __all__ (公開対象一覧。Dart版と同様にUtilFieldのみ非公開) ---
+# --- query (aggregate) ---
+from delta_trace_db.query.aggregate.aggregation import Aggregation
+from delta_trace_db.query.aggregate.enum_aggregate_type import EnumAggregateType
+
+# --- re-export (decimal_ / rational_ value types) ---
+from simple_portable_numeric import EnumRoundingMode, PortableDecimal, PortableRational
+
+# --- __all__ (公開対象一覧。Dart版と同様にUtilField、UtilPortableNumeric、UtilAggregateは非公開) ---
 __all__ = [
     # db
     "Collection",
@@ -93,4 +100,11 @@ __all__ = [
     "TransactionQuery",
     "TransactionQueryResult",
     "UtilQuery",
+    # aggregate
+    "Aggregation",
+    "EnumAggregateType",
+    # re-export (simple_portable_numeric)
+    "EnumRoundingMode",
+    "PortableDecimal",
+    "PortableRational",
 ]

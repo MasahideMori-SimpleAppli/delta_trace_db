@@ -6,6 +6,7 @@ from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.util_field import UtilField
+from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
 
 
 class FieldEquals(QueryNode):
@@ -23,6 +24,11 @@ class FieldEquals(QueryNode):
             The compare value.
             If DateTime is specified, it will be automatically converted to
             Iso8601String and vType will be set to ``EnumValueType.datetime_``.
+            If PortableDecimal or PortableRational is specified, it will be saved as
+            a str and vType will be set to ``EnumValueType.decimal_`` or
+            ``EnumValueType.rational_``. With these types, only str, PortableDecimal
+            and PortableRational values are converted; numbers such as int and float
+            are treated as conversion failures.
         v_type: EnumValueType
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
@@ -32,10 +38,7 @@ class FieldEquals(QueryNode):
         """
         self.field = field
         self.value = value
-        if isinstance(value, datetime):
-            self.v_type = EnumValueType.datetime_
-        else:
-            self.v_type = v_type
+        self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -60,6 +63,8 @@ class FieldEquals(QueryNode):
                     return abs(float(str(f_value)) - float(self.value)) < 1e-12
                 case EnumValueType.boolean_:
                     return str(f_value).lower() == str(self.value).lower()
+                case EnumValueType.decimal_ | EnumValueType.rational_:
+                    return UtilPortableNumeric.compare(f_value, self.value, self.v_type) == 0
                 case EnumValueType.string_:
                     return str(f_value) == str(self.value)
                 case EnumValueType.stringIgnoreCase_:
@@ -69,7 +74,7 @@ class FieldEquals(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else self.value
+        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
         return {
             'type': EnumNodeType.equals_.name,
             'field': self.field,
@@ -94,6 +99,11 @@ class FieldNotEquals(QueryNode):
             The compare value.
             If DateTime is specified, it will be automatically converted to
             Iso8601String and vType will be set to ``EnumValueType.datetime_``.
+            If PortableDecimal or PortableRational is specified, it will be saved as
+            a str and vType will be set to ``EnumValueType.decimal_`` or
+            ``EnumValueType.rational_``. With these types, only str, PortableDecimal
+            and PortableRational values are converted; numbers such as int and float
+            are treated as conversion failures.
         v_type: EnumValueType
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
@@ -103,10 +113,7 @@ class FieldNotEquals(QueryNode):
         """
         self.field = field
         self.value = value
-        if isinstance(value, datetime):
-            self.v_type = EnumValueType.datetime_
-        else:
-            self.v_type = v_type
+        self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -131,6 +138,8 @@ class FieldNotEquals(QueryNode):
                     return abs(float(str(f_value)) - float(self.value)) >= 1e-12
                 case EnumValueType.boolean_:
                     return str(f_value).lower() != str(self.value).lower()
+                case EnumValueType.decimal_ | EnumValueType.rational_:
+                    return UtilPortableNumeric.compare(f_value, self.value, self.v_type) != 0
                 case EnumValueType.string_:
                     return str(f_value) != str(self.value)
                 case EnumValueType.stringIgnoreCase_:
@@ -140,7 +149,7 @@ class FieldNotEquals(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else self.value
+        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
         return {
             'type': EnumNodeType.notEquals_.name,
             'field': self.field,
@@ -169,6 +178,11 @@ class FieldGreaterThan(QueryNode):
             The compare value.
             If DateTime is specified, it will be automatically converted to
             Iso8601String and vType will be set to ``EnumValueType.datetime_``.
+            If PortableDecimal or PortableRational is specified, it will be saved as
+            a str and vType will be set to ``EnumValueType.decimal_`` or
+            ``EnumValueType.rational_``. With these types, only str, PortableDecimal
+            and PortableRational values are converted; numbers such as int and float
+            are treated as conversion failures.
         v_type: EnumValueType
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
@@ -178,10 +192,7 @@ class FieldGreaterThan(QueryNode):
         """
         self.field = field
         self.value = value
-        if isinstance(value, datetime):
-            self.v_type = EnumValueType.datetime_
-        else:
-            self.v_type = v_type
+        self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -204,6 +215,8 @@ class FieldGreaterThan(QueryNode):
                     return float(str(f_value)) > float(self.value)
                 case EnumValueType.floatEpsilon12_:
                     return float(str(f_value)) - float(self.value) > 1e-12
+                case EnumValueType.decimal_ | EnumValueType.rational_:
+                    return UtilPortableNumeric.compare(f_value, self.value, self.v_type) > 0
                 case EnumValueType.string_:
                     return str(f_value) > str(self.value)
                 case EnumValueType.stringIgnoreCase_:
@@ -217,7 +230,7 @@ class FieldGreaterThan(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else self.value
+        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
         return {
             'type': EnumNodeType.greaterThan_.name,
             'field': self.field,
@@ -246,6 +259,11 @@ class FieldLessThan(QueryNode):
             The compare value.
             If DateTime is specified, it will be automatically converted to
             Iso8601String and vType will be set to ``EnumValueType.datetime_``.
+            If PortableDecimal or PortableRational is specified, it will be saved as
+            a str and vType will be set to ``EnumValueType.decimal_`` or
+            ``EnumValueType.rational_``. With these types, only str, PortableDecimal
+            and PortableRational values are converted; numbers such as int and float
+            are treated as conversion failures.
         v_type: EnumValueType
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
@@ -255,10 +273,7 @@ class FieldLessThan(QueryNode):
         """
         self.field = field
         self.value = value
-        if isinstance(value, datetime):
-            self.v_type = EnumValueType.datetime_
-        else:
-            self.v_type = v_type
+        self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -281,6 +296,8 @@ class FieldLessThan(QueryNode):
                     return float(str(f_value)) < float(self.value)
                 case EnumValueType.floatEpsilon12_:
                     return float(self.value) - float(str(f_value)) > 1e-12
+                case EnumValueType.decimal_ | EnumValueType.rational_:
+                    return UtilPortableNumeric.compare(f_value, self.value, self.v_type) < 0
                 case EnumValueType.string_:
                     return str(f_value) < str(self.value)
                 case EnumValueType.stringIgnoreCase_:
@@ -294,7 +311,7 @@ class FieldLessThan(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else self.value
+        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
         return {
             'type': EnumNodeType.lessThan_.name,
             'field': self.field,
@@ -323,6 +340,11 @@ class FieldGreaterThanOrEqual(QueryNode):
             The compare value.
             If DateTime is specified, it will be automatically converted to
             Iso8601String and vType will be set to ``EnumValueType.datetime_``.
+            If PortableDecimal or PortableRational is specified, it will be saved as
+            a str and vType will be set to ``EnumValueType.decimal_`` or
+            ``EnumValueType.rational_``. With these types, only str, PortableDecimal
+            and PortableRational values are converted; numbers such as int and float
+            are treated as conversion failures.
         v_type: EnumValueType
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
@@ -332,10 +354,7 @@ class FieldGreaterThanOrEqual(QueryNode):
         """
         self.field = field
         self.value = value
-        if isinstance(value, datetime):
-            self.v_type = EnumValueType.datetime_
-        else:
-            self.v_type = v_type
+        self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -358,6 +377,8 @@ class FieldGreaterThanOrEqual(QueryNode):
                     return float(str(f_value)) >= float(self.value)
                 case EnumValueType.floatEpsilon12_:
                     return float(str(f_value)) - float(self.value) >= -1e-12
+                case EnumValueType.decimal_ | EnumValueType.rational_:
+                    return UtilPortableNumeric.compare(f_value, self.value, self.v_type) >= 0
                 case EnumValueType.string_:
                     return str(f_value) >= str(self.value)
                 case EnumValueType.stringIgnoreCase_:
@@ -371,7 +392,7 @@ class FieldGreaterThanOrEqual(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else self.value
+        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
         return {
             'type': EnumNodeType.greaterThanOrEqual_.name,
             'field': self.field,
@@ -400,6 +421,11 @@ class FieldLessThanOrEqual(QueryNode):
             The compare value.
             If DateTime is specified, it will be automatically converted to
             Iso8601String and vType will be set to ``EnumValueType.datetime_``.
+            If PortableDecimal or PortableRational is specified, it will be saved as
+            a str and vType will be set to ``EnumValueType.decimal_`` or
+            ``EnumValueType.rational_``. With these types, only str, PortableDecimal
+            and PortableRational values are converted; numbers such as int and float
+            are treated as conversion failures.
         v_type: EnumValueType
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
@@ -409,10 +435,7 @@ class FieldLessThanOrEqual(QueryNode):
         """
         self.field = field
         self.value = value
-        if isinstance(value, datetime):
-            self.v_type = EnumValueType.datetime_
-        else:
-            self.v_type = v_type
+        self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -435,6 +458,8 @@ class FieldLessThanOrEqual(QueryNode):
                     return float(str(f_value)) <= float(self.value)
                 case EnumValueType.floatEpsilon12_:
                     return float(self.value) - float(str(f_value)) >= -1e-12
+                case EnumValueType.decimal_ | EnumValueType.rational_:
+                    return UtilPortableNumeric.compare(f_value, self.value, self.v_type) <= 0
                 case EnumValueType.string_:
                     return str(f_value) <= str(self.value)
                 case EnumValueType.stringIgnoreCase_:
@@ -448,7 +473,7 @@ class FieldLessThanOrEqual(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else self.value
+        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
         return {
             'type': EnumNodeType.lessThanOrEqual_.name,
             'field': self.field,

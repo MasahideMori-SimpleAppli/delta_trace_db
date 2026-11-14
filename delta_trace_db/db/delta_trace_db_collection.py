@@ -6,6 +6,7 @@ from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
+from delta_trace_db.query.aggregate.util_aggregate import UtilAggregate
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -620,6 +621,31 @@ class Collection(CloneableFile):
         self.notify_listeners()
         return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), update_count,
                            update_count)
+
+    def aggregate(self, q: Query) -> QueryResult:
+        """
+        (en) Calculates the aggregations of the query for the matched items.
+        If the definitions are invalid or a value cannot be converted,
+        a failed result with the reason in error_message is returned.
+
+        (ja) 条件に一致したアイテムについて、クエリの集計を計算します。
+        定義が不正な場合や値を変換できない場合は、error_message に理由を入れた
+        失敗の結果を返します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        items = [item for item in self._data if q.query_node is None or self._evaluate(item, q.query_node)]
+        try:
+            r = UtilAggregate.calculate(items, q.aggregations or [])
+        except ValueError as e:
+            return QueryResult(is_success=False, target=q.target, type_=q.type, result=[],
+                               db_length=len(self._data), update_count=0, hit_count=len(items),
+                               error_message=str(e))
+        return QueryResult(is_success=True, target=q.target, type_=q.type, result=[r],
+                           db_length=len(self._data), update_count=0, hit_count=len(items))
 
     def count(self, q: Query) -> QueryResult:
         """

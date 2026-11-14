@@ -8,6 +8,7 @@ from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.merge_query_params import MergeQueryParams
+from delta_trace_db.query.aggregate.aggregation import Aggregation
 
 
 class QueryBuilder:
@@ -30,6 +31,7 @@ class QueryBuilder:
                  serial_key: Optional[str] = None,
                  reset_serial: bool = False,
                  merge_query_params: Optional[MergeQueryParams] = None,
+                 aggregations: Optional[List[Aggregation]] = None,
                  cause: Optional[Cause] = None):
         """
         (en) A builder class for easily constructing queries.
@@ -60,6 +62,7 @@ class QueryBuilder:
         self.serial_key = serial_key
         self.reset_serial = reset_serial
         self.merge_query_params = merge_query_params
+        self.aggregations = aggregations
         self.cause = cause
 
     @classmethod
@@ -579,6 +582,42 @@ class QueryBuilder:
                    cause=cause)
 
     @classmethod
+    def aggregate(cls, target: str, aggregations: List[Aggregation],
+                  query_node: Optional[QueryNode] = None,
+                  cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Calculates aggregations such as count, sum, min, max and mean
+        for the items that match the criteria.
+        The result is returned as a single dict in QueryResult.result,
+        whose keys are the Aggregation.output_key values,
+        and QueryResult.hit_count is the number of matched items.
+        If a value cannot be converted, the query fails.
+
+        (ja) 条件に一致するアイテムについて、件数・合計・最小・最大・平均などの
+        集計を計算します。
+        結果は QueryResult.result に1つの辞書として返され、
+        そのキーは Aggregation.output_key の値です。
+        QueryResult.hit_count は条件に一致した件数です。
+        値を変換できない場合、クエリは失敗します。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        aggregations: List[Aggregation]
+            The aggregation definitions.
+        query_node: Optional[QueryNode]
+            This is the node object used for the search.
+            If None, all items are targeted.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+            Useful in high-security environments or for autonomous AI programs
+            to record the reason or initiator of a query.
+        """
+        return cls(target, EnumQueryType.aggregate, query_node=query_node, aggregations=aggregations,
+                   cause=cause)
+
+    @classmethod
     def clear(cls, target: str,
               must_affect_at_least_one: bool = True,
               reset_serial: bool = False,
@@ -855,5 +894,6 @@ class QueryBuilder:
             serial_key=self.serial_key,
             reset_serial=self.reset_serial,
             merge_query_params=self.merge_query_params,
+            aggregations=self.aggregations,
             cause=self.cause
         )

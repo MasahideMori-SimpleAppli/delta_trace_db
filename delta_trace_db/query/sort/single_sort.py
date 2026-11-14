@@ -1,10 +1,11 @@
 # coding: utf-8
 from typing import Any, Callable, Dict, override
 from datetime import datetime
-
+from simple_portable_numeric import PortableDecimal, PortableRational
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.util_field import UtilField
+from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
 
 
 class SingleSort(AbstractSort):
@@ -135,6 +136,12 @@ class SingleSort(AbstractSort):
                 return str(value)
             case EnumValueType.stringIgnoreCase_:
                 return str(value).lower()
+            case EnumValueType.decimal_ | EnumValueType.rational_:
+                # 変換できない値は None として扱い、末尾に並べます。
+                try:
+                    return UtilPortableNumeric.convert(value, self.v_type)
+                except (ValueError, TypeError, ZeroDivisionError):
+                    return None
             case EnumValueType.auto_:
                 return value
             case _:
@@ -174,6 +181,8 @@ class SingleSort(AbstractSort):
                         result = (a_value > b_value) - (a_value < b_value)
                     elif isinstance(a_value, datetime) and isinstance(b_value, datetime):
                         result = (a_value > b_value) - (a_value < b_value)
+                    elif isinstance(a_value, (PortableDecimal, PortableRational)) and type(a_value) == type(b_value):
+                        result = a_value.compare_to(b_value)
                     else:
                         raise Exception(
                             'Field not comparable')

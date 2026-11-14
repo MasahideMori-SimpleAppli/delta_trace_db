@@ -22,3 +22,4 @@ class EnumQueryType(Enum):
     clearAdd = "clearAdd"  # clear then add.
     removeCollection = "removeCollection" # A special query that is not allowed in a transaction.
     merge = "merge"
+    aggregate = "aggregate"  # read only, calculates aggregations.

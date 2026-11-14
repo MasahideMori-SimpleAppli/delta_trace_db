@@ -1,0 +1,149 @@
+# coding: utf-8
+import math
+import re
+from typing import Any, Callable, Dict, List, Optional
+
+from simple_portable_numeric import PortableDecimal, PortableRational
+
+from delta_trace_db.query.aggregate.aggregation import Aggregation
+from delta_trace_db.query.aggregate.enum_aggregate_type import EnumAggregateType
+from delta_trace_db.query.nodes.enum_value_type import EnumValueType
+from delta_trace_db.query.util_field import UtilField
+from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
+
+# Plain number strings accepted by floatStrict_ aggregation.
+# The same pattern is used in the Dart version so that both accept exactly the same strings.
+_FLOAT_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+
+class UtilAggregate:
+    """
+    (en) Utilities for calculating aggregate queries.
+    The results are identical to the Dart version.
+
+    (ja) aggregateクエリの計算用ユーティリティです。
+    計算結果はDart版と同一になります。
+    """
+
+    @staticmethod
+    def calculate(items: List[Dict[str, Any]], aggregations: List[Aggregation]) -> Dict[str, Any]:
+        """
+        (en) Calculates all aggregations for the items.
+
+        (ja) 対象のアイテムについて、すべての集計を計算します。
+
+        Parameters
+        ----------
+        items: List[Dict[str, Any]]
+            The target items.
+        aggregations: List[Aggregation]
+            The aggregation definitions.
+
+        Returns
+        -------
+        Dict[str, Any]
+            A dict whose keys are Aggregation.output_key.
+
+        Raises
+        ------
+        ValueError
+            If a definition is invalid or a value cannot be converted.
+        """
+        r: Dict[str, Any] = {}
+        for a in aggregations:
+            key = a.output_key
+            if key in r:
+                raise ValueError(f"Duplicate aggregation key: {key}")
+            r[key] = UtilAggregate._calculate_one(items, a)
+        return r
+
+    @staticmethod
+    def _calculate_one(items: List[Dict[str, Any]], a: Aggregation) -> Any:
+        if a.type == EnumAggregateType.count_:
+            if a.field is None:
+                return len(items)
+            return sum(1 for e in items if UtilField.get_nested_field_value(e, a.field) is not None)
+        if a.field is None:
+            raise ValueError(f"{a.type.name} requires a field.")
+        if a.v_type == EnumValueType.floatStrict_:
+            return UtilAggregate._calculate_float(UtilAggregate._values(items, a, UtilAggregate._to_float),
+                                                  a.type)
+        if a.v_type in (EnumValueType.decimal_, EnumValueType.rational_):
+            return UtilAggregate._calculate_exact(
+                UtilAggregate._values(items, a, lambda v: UtilPortableNumeric.convert(v, a.v_type)), a)
+        raise ValueError(f"{a.type.name} does not support vType {a.v_type.name}.")
+
+    @staticmethod
+    def _values(items: List[Dict[str, Any]], a: Aggregation, convert: Callable[[Any], Any]) -> List[Any]:
+        """Converts the non-None field values. Raises ValueError on failure."""
+        r = []
+        for item in items:
+            v = UtilField.get_nested_field_value(item, a.field)
+            if v is None:
+                continue
+            try:
+                r.append(convert(v))
+            except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+                raise ValueError(f"Cannot convert the value of field '{a.field}' to {a.v_type.name}: {v!r}")
+        return r
+
+    @staticmethod
+    def _to_float(v: Any) -> float:
+        if isinstance(v, bool):
+            raise ValueError()
+        if isinstance(v, (int, float)):
+            d = float(v)
+        elif isinstance(v, str) and _FLOAT_PATTERN.fullmatch(v) is not None:
+            d = float(v)
+        else:
+            raise ValueError()
+        if not math.isfinite(d):
+            raise ValueError()
+        return d
+
+    @staticmethod
+    def _calculate_float(values: List[float], t: EnumAggregateType) -> Optional[float]:
+        if t in (EnumAggregateType.sum_, EnumAggregateType.mean_):
+            # Simple left-to-right addition, the same as the Dart version.
+            # The built-in sum() is not used because it uses compensated summation (Python 3.12+).
+            total = 0.0
+            for v in values:
+                total += v
+            if t == EnumAggregateType.sum_:
+                return total
+            return None if len(values) == 0 else total / len(values)
+        if len(values) == 0:
+            return None
+        r = values[0]
+        for v in values:
+            if (v < r) if t == EnumAggregateType.min_ else (v > r):
+                r = v
+        return r
+
+    @staticmethod
+    def _calculate_exact(values: List[Any], a: Aggregation) -> Optional[str]:
+        is_decimal = a.v_type == EnumValueType.decimal_
+        if a.type in (EnumAggregateType.sum_, EnumAggregateType.mean_):
+            if a.type == EnumAggregateType.mean_ and is_decimal:
+                if a.scale is None or a.rounding is None:
+                    raise ValueError("mean_ with decimal_ requires scale and rounding.")
+                if a.scale < 0:
+                    raise ValueError("scale must be 0 or more.")
+            total = PortableDecimal(0) if is_decimal else PortableRational(0)
+            for v in values:
+                total = total + v
+            if a.type == EnumAggregateType.sum_:
+                return total.to_string()
+            if len(values) == 0:
+                return None
+            if is_decimal:
+                return total.divide(PortableDecimal(len(values)), a.scale, a.rounding).to_string()
+            return (total / PortableRational(len(values))).to_string()
+        if len(values) == 0:
+            return None
+        r = values[0]
+        for v in values:
+            c = v.compare_to(r)
+            if (c < 0) if a.type == EnumAggregateType.min_ else (c > 0):
+                r = v
+        return r.to_string()

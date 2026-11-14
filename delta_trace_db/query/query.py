@@ -7,11 +7,12 @@ from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.cause.cause import Cause
 from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.query.merge_query_params import MergeQueryParams
+from delta_trace_db.query.aggregate.aggregation import Aggregation
 
 
 class Query(CloneableFile):
     className: str = "Query"
-    version: str = "7"
+    version: str = "8"
 
     def __init__(self, target: str, type_: EnumQueryType, add_data: Optional[List[Dict[str, Any]]] = None,
                  override_data: Optional[Dict[str, Any]] = None, template: Optional[Dict[str, Any]] = None,
@@ -20,7 +21,8 @@ class Query(CloneableFile):
                  end_before: Optional[Dict[str, Any]] = None, rename_before: Optional[str] = None,
                  rename_after: Optional[str] = None, limit: Optional[int] = None, return_data: bool = False,
                  must_affect_at_least_one: bool = True, serial_key: Optional[str] = None, reset_serial: bool = False,
-                 merge_query_params: Optional[MergeQueryParams] = None, cause: Optional[Cause] = None):
+                 merge_query_params: Optional[MergeQueryParams] = None,
+                 aggregations: Optional[List[Aggregation]] = None, cause: Optional[Cause] = None):
         """
         (en) This is a query class for DB operations. It is usually built using
         QueryBuilder or RawQueryBuilder.
@@ -116,6 +118,8 @@ class Query(CloneableFile):
             a clear or clearAdd query.
         merge_query_params: Optional[MergeQueryParams]
             Dedicated parameters when issuing a merge query.
+        aggregations: Optional[List[Aggregation]]
+            Use aggregate type only. The aggregation definitions.
         cause: Optional[Cause]
             You can add further parameters such as why this query was
             made and who made it.
@@ -143,6 +147,7 @@ class Query(CloneableFile):
         self.serial_key = serial_key
         self.reset_serial = reset_serial
         self.merge_query_params = merge_query_params
+        self.aggregations = aggregations
         self.cause = cause
 
     @classmethod
@@ -173,6 +178,9 @@ class Query(CloneableFile):
             serial_key=src.get("serialKey", None),
             reset_serial=src.get("resetSerial", False),
             merge_query_params=mqp,
+            aggregations=[Aggregation.from_dict(e) for e in src["aggregations"]]
+            if src.get("aggregations") is not None
+            else None,
             cause=Cause.from_dict(src["cause"]) if src.get("cause") else None,
         )
 
@@ -205,6 +213,11 @@ class Query(CloneableFile):
             "mergeQueryParams": (
                 self.merge_query_params.to_dict()
                 if self.merge_query_params is not None
+                else None
+            ),
+            "aggregations": (
+                [e.to_dict() for e in self.aggregations]
+                if self.aggregations is not None
                 else None
             ),
             "cause": self.cause.to_dict() if self.cause else None,
