@@ -26,6 +26,10 @@
   Null and missing values are excluded, and values that cannot be converted make the query fail.
   The results are identical between the Dart and Python versions
   (floating-point sums use simple left-to-right addition in both).
+  Security: treat the `aggregate` permission as equivalent to read (`search`) access,
+  because the contents can be discovered through aggregations (e.g. repeating `count_` with
+  `FieldStartsWith` while extending the prefix one character at a time), and `min_` / `max_`
+  return field values directly.
 * `Query` version is now 8 (added `aggregations`).
 * Fixed the default value of `return_data` in `RawQueryBuilder` from `None` to `False`,
   the same as `QueryBuilder` and the Dart version.
