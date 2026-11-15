@@ -31,7 +31,7 @@ return the same results.
   Queries that use it are read by older versions without an error but with the option ignored.
 * `MultiSort` itself is unchanged (its version is still 1). The `SingleSort` changes above apply to each
   `SingleSort` in a `MultiSort`, and `naive_utc_offset_minutes` is set on each `SingleSort`.
-* Comparison node version is now 3, and `SingleSort` version is now 6 (added `naiveUtcOffsetMinutes`).
+* Comparison node version is now 3, and `SingleSort` version is now 6 (added `naive_utc_offset_minutes`).
 
 ## 0.2.0 (2026-11-14)
 
