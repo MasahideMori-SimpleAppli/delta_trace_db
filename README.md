@@ -169,7 +169,7 @@ You can run performance tests using:
 tests/test_speed.py
 ```
 
-Below is an example result from a Ryzen 5 3500 machine:
+Below is an example result from a Ryzen 5 3500 machine (Python 3.12.3):
 
 ```text
 tests/test_speed.py speed test for 100000 records

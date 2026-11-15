@@ -160,7 +160,7 @@ DeltaTraceDB では、各コレクションが「クラスのリスト」に相�
 tests/test_speed.py
 ```
 
-また、以下は Ryzen 5 3500 の PC で実施した実際の結果です。
+また、以下は Ryzen 5 3500 の PC（Python 3.12.3）で実施した実際の結果です。
 ```text
 tests/test_speed.py speed test for 100000 records
 start add
