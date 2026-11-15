@@ -10,6 +10,8 @@ from delta_trace_db.query.nodes.logical_node import OrNode
 from delta_trace_db.query.query_builder import QueryBuilder
 from delta_trace_db.query.query_result import QueryResult
 from delta_trace_db.query.sort.single_sort import SingleSort
+from delta_trace_db import (Aggregation, EnumAggregateType, EnumRoundingMode, EnumValueType,
+                            RawQueryBuilder)
 
 
 class User(CloneableFile):
@@ -291,3 +293,52 @@ def test_speed_crud():
     print(f"end add with serialKey: {elapsed_ms} ms")
     assert r8.is_success is True
     print("addedCount:" + str(r8.db_length))
+
+
+def test_speed_aggregate():
+    records_count = 100000
+    print(f"aggregate speed test for {records_count} records")
+    db = DeltaTraceDatabase()
+    r_add = db.execute_query(RawQueryBuilder.add(target="orders", raw_add_data=[
+        {
+            "status": "paid" if i % 2 == 0 else "cancel",
+            "price": f"{i // 100}.{i % 100:02d}",
+            "score": i * 0.5,
+        }
+        for i in range(records_count)
+    ]).build())
+    assert r_add.is_success is True
+
+    def measure(label, q):
+        """Runs the query, then prints the elapsed time and the first result item."""
+        print(f"start {label}")
+        dt1 = datetime.now()
+        r = db.execute_query(q)
+        dt2 = datetime.now()
+        print(f"end {label}: {(dt2 - dt1).total_seconds() * 1000:.0f} ms")
+        assert r.is_success is True
+        print(f"result:{r.result[0]}")
+
+    def sum_min_max_mean(field, v_type):
+        is_decimal = v_type == EnumValueType.decimal_
+        return [
+            Aggregation(EnumAggregateType.sum_, field=field, v_type=v_type),
+            Aggregation(EnumAggregateType.min_, field=field, v_type=v_type),
+            Aggregation(EnumAggregateType.max_, field=field, v_type=v_type),
+            Aggregation(EnumAggregateType.mean_, field=field, v_type=v_type,
+                        scale=2 if is_decimal else None,
+                        rounding=EnumRoundingMode.halfEven if is_decimal else None),
+        ]
+
+    measure("aggregate count_ with condition", RawQueryBuilder.aggregate(
+        target="orders", query_node=FieldEquals("status", "paid"),
+        aggregations=[Aggregation(EnumAggregateType.count_)]).build())
+    measure("aggregate sum_, min_, max_, mean_ (floatStrict_, number values)", RawQueryBuilder.aggregate(
+        target="orders", aggregations=sum_min_max_mean("score", EnumValueType.floatStrict_)).build())
+    measure("aggregate sum_, min_, max_, mean_ (decimal_, string values)", RawQueryBuilder.aggregate(
+        target="orders", aggregations=sum_min_max_mean("price", EnumValueType.decimal_)).build())
+    measure("aggregate sum_, min_, max_, mean_ (rational_, string values)", RawQueryBuilder.aggregate(
+        target="orders", aggregations=sum_min_max_mean("price", EnumValueType.rational_)).build())
+    measure("getAll with SingleSort (decimal_, reversed)", RawQueryBuilder.get_all(
+        target="orders",
+        sort_obj=SingleSort(field="price", reversed_=True, v_type=EnumValueType.decimal_)).build())
