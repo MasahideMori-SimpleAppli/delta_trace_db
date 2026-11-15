@@ -1,18 +1,21 @@
 # coding: utf-8
-from typing import Any, Callable, Dict, override
+from typing import Any, Callable, Dict, Optional, override
+import math
 from datetime import datetime
 from simple_portable_numeric import PortableDecimal, PortableRational
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
+from delta_trace_db.query.util_value_parse import UtilValueParse
 
 
 class SingleSort(AbstractSort):
     class_name = "SingleSort"
-    version = "5"
+    version = "6"
 
-    def __init__(self, field: str, reversed_: bool = False, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, reversed_: bool = False, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) This class allows you to specify single-key sorting for
         the return values of a query.
@@ -34,12 +37,24 @@ class SingleSort(AbstractSort):
             Specifies the comparison type during calculation.
             If you select anything other than ``auto_``,
             the value will be cast to that type before the comparison is performed.
-            If an exception occurs, such as a conversion failure,
-            an Exception is thrown.
+            A value that cannot be converted is treated as None
+            (e.g. a non-numeric string, or a bool, NaN or infinity with ``int_``).
+            With ``datetime_``, when a timezone-aware value is compared with
+            a naive value, the naive value is treated as None.
+            With ``auto_``, values are compared as they are, and the query fails
+            if they cannot be compared.
+            The results are identical to the Dart version.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before sorting,
+            so aware and naive values are sorted together.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.reversed = reversed_
         self.v_type = v_type
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "SingleSort":
@@ -49,7 +64,8 @@ class SingleSort(AbstractSort):
             v_type = EnumValueType[src.get("vType", "auto_")]
         except KeyError:
             v_type = EnumValueType.auto_
-        return cls(field=field, reversed_=is_reversed, v_type=v_type)
+        return cls(field=field, reversed_=is_reversed, v_type=v_type,
+                   naive_utc_offset_minutes=src.get("naiveUtcOffsetMinutes"))
 
     @override
     def to_dict(self) -> Dict[str, Any]:
@@ -58,68 +74,63 @@ class SingleSort(AbstractSort):
             "version": self.version,
             "field": self.field,
             "reversed": self.reversed,
-            "vType": self.v_type.name
+            "vType": self.v_type.name,
+            "naiveUtcOffsetMinutes": self.naive_utc_offset_minutes,
         }
 
     def _convert_value(self, value: Any):
         """
-        (en) A method that converts data to a specified type.
+        (en) A method that converts data to the specified type.
+        Returns None if the value cannot be converted, the same as the Dart version.
 
         (ja) 指定された型にデータを変換するメソッドです。
+        Dart版と同様に、変換できない場合は None を返します。
 
         Parameters
         ----------
         value: Any
             The conversion target.
-
-        Raises
-        ------
-        Exception
-            If the value cannot be converted to the specified type.
         """
         if value is None:
             return None
         match self.v_type:
             case EnumValueType.datetime_:
+                d = None
                 if isinstance(value, datetime):
-                    return value
-                if isinstance(value, str):
+                    d = value
+                elif isinstance(value, str):
                     try:
-                        return datetime.fromisoformat(value)
+                        d = UtilValueParse.parse_iso_datetime(value)
                     except ValueError:
-                        raise Exception("Cannot convert value to datetime")
-                raise Exception("Cannot convert value to datetime")
+                        return None
+                if d is not None and self.naive_utc_offset_minutes is not None:
+                    return UtilValueParse.to_aware(d, self.naive_utc_offset_minutes)
+                return d
             case EnumValueType.int_:
+                if isinstance(value, bool):
+                    return None
                 if isinstance(value, int):
                     return value
                 if isinstance(value, float):
-                    return int(value)
+                    return int(value) if math.isfinite(value) else None
                 if isinstance(value, str):
                     try:
-                        return int(value)
+                        return UtilValueParse.parse_int(value)
                     except ValueError:
-                        raise Exception("Cannot convert value to int")
-                raise Exception("Cannot convert value to int")
-            case EnumValueType.floatStrict_:
-                if isinstance(value, float):
-                    return value
-                if isinstance(value, int):
-                    return float(value)
-                if isinstance(value, str):
-                    try:
-                        return float(value)
-                    except ValueError:
-                        raise Exception("Cannot convert value to float")
-                raise Exception("Cannot convert value to float")
-            case EnumValueType.floatEpsilon12_:
+                        return None
+                return None
+            case EnumValueType.floatStrict_ | EnumValueType.floatEpsilon12_:
+                if isinstance(value, bool):
+                    return None
+                d = None
                 if isinstance(value, (int, float)):
-                    return float(value)
-                if isinstance(value, str):
+                    d = float(value)
+                elif isinstance(value, str):
                     try:
-                        return float(value)
+                        d = UtilValueParse.parse_float(value)
                     except ValueError:
-                        raise Exception("Cannot convert value to float (epsilon)")
-                raise Exception("Cannot convert value to float (epsilon)")
+                        return None
+                return None if d is None or math.isnan(d) else d
             case EnumValueType.boolean_:
                 if isinstance(value, bool):
                     return value
@@ -131,7 +142,7 @@ class SingleSort(AbstractSort):
                         return True
                     if lower in ['false', '0', 'no', 'n']:
                         return False
-                raise Exception("Cannot convert value to bool")
+                return None
             case EnumValueType.string_:
                 return str(value)
             case EnumValueType.stringIgnoreCase_:
@@ -153,6 +164,12 @@ class SingleSort(AbstractSort):
             # 型変換
             a_value = self._convert_value(UtilField.get_nested_field_value(a, self.field))
             b_value = self._convert_value(UtilField.get_nested_field_value(b, self.field))
+            # aware と naive の datetime を比べる場合は、Dart版と同様に naive 側を None として扱います。
+            if isinstance(a_value, datetime) and isinstance(b_value, datetime):
+                if UtilValueParse.is_aware(a_value) and not UtilValueParse.is_aware(b_value):
+                    b_value = None
+                elif not UtilValueParse.is_aware(a_value) and UtilValueParse.is_aware(b_value):
+                    a_value = None
             # null値対応用の処理。
             if a_value is None and b_value is None:
                 return 0

@@ -1,16 +1,18 @@
 # coding: utf-8
 from datetime import datetime
-from typing import Any, override
+from typing import Any, Optional, override
 import re
 from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
+from delta_trace_db.query.util_value_parse import UtilValueParse
 
 
 class FieldEquals(QueryNode):
-    def __init__(self, field: str, value: Any, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, value: Any, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) Query node for Equals (filed == value) operation.
 
@@ -35,16 +37,25 @@ class FieldEquals(QueryNode):
             the value will be cast to that type before the comparison is performed.
             When an exception occurs, such as a conversion failure,
             the result is always False.
+            With ``datetime_``, mixing a timezone-aware value and a naive value is
+            treated as a conversion failure.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before comparison,
+            so aware and naive values can be compared.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.value = value
         self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
         val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
-        return cls(src['field'], val, v_type=t)
+        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -54,15 +65,16 @@ class FieldEquals(QueryNode):
                 case EnumValueType.auto_:
                     return f_value == self.value
                 case EnumValueType.datetime_:
-                    return datetime.fromisoformat(str(f_value)) == self.value
+                    d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
+                    return d == v
                 case EnumValueType.int_:
-                    return int(str(f_value)) == int(self.value)
+                    return UtilValueParse.to_int(f_value) == UtilValueParse.to_int(self.value)
                 case EnumValueType.floatStrict_:
-                    return float(str(f_value)) == float(self.value)
+                    return UtilValueParse.to_float(f_value) == UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return abs(float(str(f_value)) - float(self.value)) < 1e-12
+                    return abs(UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value)) < 1e-12
                 case EnumValueType.boolean_:
-                    return str(f_value).lower() == str(self.value).lower()
+                    return UtilValueParse.parse_bool(str(f_value)) == UtilValueParse.parse_bool(str(self.value))
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) == 0
                 case EnumValueType.string_:
@@ -80,12 +92,14 @@ class FieldEquals(QueryNode):
             'field': self.field,
             'value': val,
             'vType': self.v_type.name,
-            'version': '2',
+            'naiveUtcOffsetMinutes': self.naive_utc_offset_minutes,
+            'version': '3',
         }
 
 
 class FieldNotEquals(QueryNode):
-    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) Query node for NotEquals (filed != value) operation.
 
@@ -110,16 +124,25 @@ class FieldNotEquals(QueryNode):
             the value will be cast to that type before the comparison is performed.
             When an exception occurs, such as a conversion failure,
             the result is always False.
+            With ``datetime_``, mixing a timezone-aware value and a naive value is
+            treated as a conversion failure.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before comparison,
+            so aware and naive values can be compared.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.value = value
         self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
         val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
-        return cls(src['field'], val, v_type=t)
+        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -129,15 +152,16 @@ class FieldNotEquals(QueryNode):
                 case EnumValueType.auto_:
                     return f_value != self.value
                 case EnumValueType.datetime_:
-                    return datetime.fromisoformat(str(f_value)) != self.value
+                    d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
+                    return d != v
                 case EnumValueType.int_:
-                    return int(str(f_value)) != int(self.value)
+                    return UtilValueParse.to_int(f_value) != UtilValueParse.to_int(self.value)
                 case EnumValueType.floatStrict_:
-                    return float(str(f_value)) != float(self.value)
+                    return UtilValueParse.to_float(f_value) != UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return abs(float(str(f_value)) - float(self.value)) >= 1e-12
+                    return abs(UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value)) >= 1e-12
                 case EnumValueType.boolean_:
-                    return str(f_value).lower() != str(self.value).lower()
+                    return UtilValueParse.parse_bool(str(f_value)) != UtilValueParse.parse_bool(str(self.value))
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) != 0
                 case EnumValueType.string_:
@@ -155,12 +179,14 @@ class FieldNotEquals(QueryNode):
             'field': self.field,
             'value': val,
             'vType': self.v_type.name,
-            'version': '2',
+            'naiveUtcOffsetMinutes': self.naive_utc_offset_minutes,
+            'version': '3',
         }
 
 
 class FieldGreaterThan(QueryNode):
-    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) Query node for "field > value" operation.
         If you try to compare objects that cannot be compared in magnitude,
@@ -189,16 +215,25 @@ class FieldGreaterThan(QueryNode):
             the value will be cast to that type before the comparison is performed.
             When an exception occurs, such as a conversion failure,
             the result is always False.
+            With ``datetime_``, mixing a timezone-aware value and a naive value is
+            treated as a conversion failure.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before comparison,
+            so aware and naive values can be compared.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.value = value
         self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
         val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
-        return cls(src['field'], val, v_type=t)
+        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -208,13 +243,14 @@ class FieldGreaterThan(QueryNode):
         try:
             match self.v_type:
                 case EnumValueType.datetime_:
-                    return datetime.fromisoformat(str(f_value)) > self.value
+                    d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
+                    return d > v
                 case EnumValueType.int_:
-                    return int(str(f_value)) > int(self.value)
+                    return UtilValueParse.to_int(f_value) > UtilValueParse.to_int(self.value)
                 case EnumValueType.floatStrict_:
-                    return float(str(f_value)) > float(self.value)
+                    return UtilValueParse.to_float(f_value) > UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return float(str(f_value)) - float(self.value) > 1e-12
+                    return UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value) > 1e-12
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) > 0
                 case EnumValueType.string_:
@@ -236,12 +272,14 @@ class FieldGreaterThan(QueryNode):
             'field': self.field,
             'value': val,
             'vType': self.v_type.name,
-            'version': '2',
+            'naiveUtcOffsetMinutes': self.naive_utc_offset_minutes,
+            'version': '3',
         }
 
 
 class FieldLessThan(QueryNode):
-    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) Query node for "field < value" operation.
         If you try to compare objects that cannot be compared in magnitude,
@@ -270,16 +308,25 @@ class FieldLessThan(QueryNode):
             the value will be cast to that type before the comparison is performed.
             When an exception occurs, such as a conversion failure,
             the result is always False.
+            With ``datetime_``, mixing a timezone-aware value and a naive value is
+            treated as a conversion failure.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before comparison,
+            so aware and naive values can be compared.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.value = value
         self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
         val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
-        return cls(src['field'], val, v_type=t)
+        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -289,13 +336,14 @@ class FieldLessThan(QueryNode):
         try:
             match self.v_type:
                 case EnumValueType.datetime_:
-                    return datetime.fromisoformat(str(f_value)) < self.value
+                    d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
+                    return d < v
                 case EnumValueType.int_:
-                    return int(str(f_value)) < int(self.value)
+                    return UtilValueParse.to_int(f_value) < UtilValueParse.to_int(self.value)
                 case EnumValueType.floatStrict_:
-                    return float(str(f_value)) < float(self.value)
+                    return UtilValueParse.to_float(f_value) < UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return float(self.value) - float(str(f_value)) > 1e-12
+                    return UtilValueParse.to_float(self.value) - UtilValueParse.to_float(f_value) > 1e-12
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) < 0
                 case EnumValueType.string_:
@@ -317,12 +365,14 @@ class FieldLessThan(QueryNode):
             'field': self.field,
             'value': val,
             'vType': self.v_type.name,
-            'version': '2',
+            'naiveUtcOffsetMinutes': self.naive_utc_offset_minutes,
+            'version': '3',
         }
 
 
 class FieldGreaterThanOrEqual(QueryNode):
-    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) Query node for "field >= value" operation.
         If you try to compare objects that cannot be compared in magnitude,
@@ -351,16 +401,25 @@ class FieldGreaterThanOrEqual(QueryNode):
             the value will be cast to that type before the comparison is performed.
             When an exception occurs, such as a conversion failure,
             the result is always False.
+            With ``datetime_``, mixing a timezone-aware value and a naive value is
+            treated as a conversion failure.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before comparison,
+            so aware and naive values can be compared.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.value = value
         self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
         val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
-        return cls(src['field'], val, v_type=t)
+        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -370,13 +429,14 @@ class FieldGreaterThanOrEqual(QueryNode):
         try:
             match self.v_type:
                 case EnumValueType.datetime_:
-                    return not datetime.fromisoformat(str(f_value)) < self.value
+                    d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
+                    return not d < v
                 case EnumValueType.int_:
-                    return int(str(f_value)) >= int(self.value)
+                    return UtilValueParse.to_int(f_value) >= UtilValueParse.to_int(self.value)
                 case EnumValueType.floatStrict_:
-                    return float(str(f_value)) >= float(self.value)
+                    return UtilValueParse.to_float(f_value) >= UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return float(str(f_value)) - float(self.value) >= -1e-12
+                    return UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value) >= -1e-12
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) >= 0
                 case EnumValueType.string_:
@@ -398,12 +458,14 @@ class FieldGreaterThanOrEqual(QueryNode):
             'field': self.field,
             'value': val,
             'vType': self.v_type.name,
-            'version': '2',
+            'naiveUtcOffsetMinutes': self.naive_utc_offset_minutes,
+            'version': '3',
         }
 
 
 class FieldLessThanOrEqual(QueryNode):
-    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_):
+    def __init__(self, field: str, value, v_type: EnumValueType = EnumValueType.auto_,
+                 naive_utc_offset_minutes: Optional[int] = None):
         """
         (en) Query node for "field <= value" operation.
         If you try to compare objects that cannot be compared in magnitude,
@@ -432,16 +494,25 @@ class FieldLessThanOrEqual(QueryNode):
             the value will be cast to that type before the comparison is performed.
             When an exception occurs, such as a conversion failure,
             the result is always False.
+            With ``datetime_``, mixing a timezone-aware value and a naive value is
+            treated as a conversion failure.
+        naive_utc_offset_minutes: Optional[int]
+            Used only with ``datetime_``. If specified, naive datetimes are interpreted as
+            times at UTC + this many minutes (e.g. 540 for UTC+9) before comparison,
+            so aware and naive values can be compared.
+            Must be greater than -1440 and less than 1440.
         """
         self.field = field
         self.value = value
         self.v_type = UtilPortableNumeric.infer_v_type(value, v_type)
+        UtilValueParse.check_offset(naive_utc_offset_minutes)
+        self.naive_utc_offset_minutes = naive_utc_offset_minutes
 
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
         val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
-        return cls(src['field'], val, v_type=t)
+        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -451,13 +522,14 @@ class FieldLessThanOrEqual(QueryNode):
         try:
             match self.v_type:
                 case EnumValueType.datetime_:
-                    return not datetime.fromisoformat(str(f_value)) > self.value
+                    d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
+                    return not d > v
                 case EnumValueType.int_:
-                    return int(str(f_value)) <= int(self.value)
+                    return UtilValueParse.to_int(f_value) <= UtilValueParse.to_int(self.value)
                 case EnumValueType.floatStrict_:
-                    return float(str(f_value)) <= float(self.value)
+                    return UtilValueParse.to_float(f_value) <= UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return float(self.value) - float(str(f_value)) >= -1e-12
+                    return UtilValueParse.to_float(self.value) - UtilValueParse.to_float(f_value) >= -1e-12
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) <= 0
                 case EnumValueType.string_:
@@ -479,7 +551,8 @@ class FieldLessThanOrEqual(QueryNode):
             'field': self.field,
             'value': val,
             'vType': self.v_type.name,
-            'version': '2',
+            'naiveUtcOffsetMinutes': self.naive_utc_offset_minutes,
+            'version': '3',
         }
 
 
