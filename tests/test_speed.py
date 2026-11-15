@@ -1,5 +1,6 @@
 # coding: utf-8
 import json
+import random
 from datetime import datetime
 from copy import deepcopy
 
@@ -299,14 +300,17 @@ def test_speed_aggregate():
     records_count = 100000
     print(f"aggregate speed test for {records_count} records")
     db = DeltaTraceDatabase()
-    r_add = db.execute_query(RawQueryBuilder.add(target="orders", raw_add_data=[
+    # The items are shuffled (with a fixed seed) so that sorting does not get already sorted data.
+    orders = [
         {
             "status": "paid" if i % 2 == 0 else "cancel",
             "price": f"{i // 100}.{i % 100:02d}",
             "score": i * 0.5,
         }
         for i in range(records_count)
-    ]).build())
+    ]
+    random.Random(0).shuffle(orders)
+    r_add = db.execute_query(RawQueryBuilder.add(target="orders", raw_add_data=orders).build())
     assert r_add.is_success is True
 
     def measure(label, q):
