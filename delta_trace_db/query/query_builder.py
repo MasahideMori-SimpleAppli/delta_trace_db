@@ -9,6 +9,8 @@ from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.aggregate.aggregation import Aggregation
+from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
+from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
 
 class QueryBuilder:
@@ -32,7 +34,10 @@ class QueryBuilder:
                  reset_serial: bool = False,
                  merge_query_params: Optional[MergeQueryParams] = None,
                  aggregations: Optional[List[Aggregation]] = None,
-                 cause: Optional[Cause] = None):
+                 cause: Optional[Cause] = None,
+                 csv_text: Optional[str] = None,
+                 joins: Optional[List[AggregateJoin]] = None,
+                 group_by: Optional[List[AggregateGroupKey]] = None):
         """
         (en) A builder class for easily constructing queries.
         In addition to constructors for creating each query,
@@ -64,6 +69,9 @@ class QueryBuilder:
         self.merge_query_params = merge_query_params
         self.aggregations = aggregations
         self.cause = cause
+        self.csv_text = csv_text
+        self.joins = joins
+        self.group_by = group_by
 
     @classmethod
     def add(cls, target: str,
@@ -584,29 +592,42 @@ class QueryBuilder:
     @classmethod
     def aggregate(cls, target: str, aggregations: List[Aggregation],
                   query_node: Optional[QueryNode] = None,
-                  cause: Optional[Cause] = None) -> "QueryBuilder":
+                  cause: Optional[Cause] = None,
+                  joins: Optional[List[AggregateJoin]] = None,
+                  group_by: Optional[List[AggregateGroupKey]] = None,
+                  sort_obj: Optional[AbstractSort] = None) -> "QueryBuilder":
         """
         (en) Calculates aggregations such as count, sum, min, max and mean
         for the items that match the criteria.
-        The result is returned as a single dict in QueryResult.result,
-        whose keys are the Aggregation.output_key values,
-        and QueryResult.hit_count is the number of matched items.
-        If a value cannot be converted, the query fails.
+        Without group_by, the result is returned as a single dict in QueryResult.result,
+        whose keys are the Aggregation.output_key values.
+        With group_by, QueryResult.result contains one dict per group, which has the
+        AggregateGroupKey.output_key values followed by the aggregation results.
+        The groups are in the order in which they first appear, or sorted by sort_obj.
+        QueryResult.hit_count is the number of matched items.
+        If a value cannot be converted or a join fails, the query fails.
         Security: treat the aggregate permission as equivalent to read (search)
         access. Even though no items are returned, the contents can be discovered,
         e.g. by repeating ``count_`` with FieldStartsWith while extending the prefix
-        one character at a time, and ``min_`` / ``max_`` return field values directly.
+        one character at a time, and ``min_`` / ``max_`` and the group keys return
+        field values directly. With joins, the executing user also needs the search or
+        searchOne permission on each joined collection.
 
         (ja) 条件に一致するアイテムについて、件数・合計・最小・最大・平均などの
         集計を計算します。
-        結果は QueryResult.result に1つの辞書として返され、
+        group_by がない場合、結果は QueryResult.result に1つの辞書として返され、
         そのキーは Aggregation.output_key の値です。
+        group_by がある場合、QueryResult.result にはグループごとに1つの辞書が入り、
+        AggregateGroupKey.output_key の値と、それに続く集計結果を持ちます。
+        グループは最初に現れた順、または sort_obj で並べ替えた順になります。
         QueryResult.hit_count は条件に一致した件数です。
-        値を変換できない場合、クエリは失敗します。
+        値を変換できない場合や結合に失敗した場合、クエリは失敗します。
         セキュリティ：aggregate の権限は、読み取り（search）の権限と同等に扱って
         ください。アイテム自体は返されませんが、例えば FieldStartsWith の前方一致を
         1文字ずつ伸ばしながら ``count_`` を繰り返すことで内容を特定できます。
-        また、``min_`` / ``max_`` はフィールドの値をそのまま返します。
+        また、``min_`` / ``max_`` とグループキーはフィールドの値をそのまま返します。
+        joins を使う場合、実行するユーザーは結合する各コレクションについても
+        search または searchOne の権限が必要です。
 
         Parameters
         ----------
@@ -616,14 +637,23 @@ class QueryBuilder:
             The aggregation definitions.
         query_node: Optional[QueryNode]
             This is the node object used for the search.
-            If None, all items are targeted.
+            If None, all items are targeted. With joins, it is evaluated on the
+            joined items, so the fields of joined items can be specified as "alias.field".
         cause: Optional[Cause]
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
             to record the reason or initiator of a query.
+        joins: Optional[List[AggregateJoin]]
+            The items of other collections joined to each item. See AggregateJoin.
+        group_by: Optional[List[AggregateGroupKey]]
+            The keys used to group the items. See AggregateGroupKey.
+        sort_obj: Optional[AbstractSort]
+            Used only with group_by. Sorts the result dicts.
+            Specify the output keys of the group keys or aggregations as the fields.
+            Output keys that contain a dot cannot be specified, so set an alias.
         """
         return cls(target, EnumQueryType.aggregate, query_node=query_node, aggregations=aggregations,
-                   cause=cause)
+                   cause=cause, joins=joins, group_by=group_by, sort_obj=sort_obj)
 
     @classmethod
     def clear(cls, target: str,
@@ -703,6 +733,121 @@ class QueryBuilder:
         """
         return cls(target, EnumQueryType.clearAdd,
                    add_data=add_data,
+                   return_data=return_data,
+                   must_affect_at_least_one=must_affect_at_least_one,
+                   serial_key=serial_key,
+                   reset_serial=reset_serial,
+                   cause=cause)
+
+    @classmethod
+    def add_csv(cls, target: str,
+                csv_text: str,
+                return_data: bool = False,
+                must_affect_at_least_one: bool = True,
+                serial_key: Optional[str] = None,
+                cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Adds the items converted from CSV text to the specified collection.
+        The first record is the header, and each following record becomes
+        an item of {column name: cell text}. All values are added as strings.
+        See UtilCsv for the CSV format.
+        If the specified collection does not already exist,
+        it will be created automatically.
+        If the CSV is invalid, the query fails and nothing is changed.
+
+        (ja) CSV のテキストから変換した要素を指定されたコレクションに追加します。
+        最初のレコードをヘッダーとし、以降の各レコードを {列名: セルの文字列} の
+        要素として追加します。値は全て文字列のままです。
+        CSV の形式は UtilCsv を参照してください。
+        指定されたコレクションがまだ存在しない場合はコレクションが自動で作成されます。
+        CSV が不正な場合はクエリが失敗し、何も変更されません。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        csv_text: str
+            The CSV text to add.
+        return_data: bool
+            If true, return the changed objs.
+            If serialKey is set, the object will be returned with
+            the serial number added.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as
+            failed if it affects 0 objects.
+            If the operation is treated as a failure, the isSuccess flag of the
+            returned QueryResult will be set to false.
+        serial_key: Optional[str]
+            If not null, the add query will assign a unique serial
+            number (integer value) to the specified key.
+            This value is unique per collection.
+            The key must be one of the CSV column names.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+            Useful in high-security environments or for autonomous AI programs
+            to record the reason or initiator of a query.
+        """
+        return cls(target, EnumQueryType.addCsv,
+                   csv_text=csv_text,
+                   return_data=return_data,
+                   must_affect_at_least_one=must_affect_at_least_one,
+                   serial_key=serial_key,
+                   cause=cause)
+
+    @classmethod
+    def clear_add_csv(cls, target: str,
+                      csv_text: str,
+                      return_data: bool = False,
+                      must_affect_at_least_one: bool = True,
+                      serial_key: Optional[str] = None,
+                      reset_serial: bool = False,
+                      cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Clears the specified collection and then adds the items converted
+        from CSV text.
+        The first record is the header, and each following record becomes
+        an item of {column name: cell text}. All values are added as strings.
+        See UtilCsv for the CSV format.
+        If the CSV is invalid, the query fails and nothing is changed.
+
+        (ja) 指定されたコレクションを clear した後、CSV のテキストから変換した要素を
+        追加します。
+        最初のレコードをヘッダーとし、以降の各レコードを {列名: セルの文字列} の
+        要素として追加します。値は全て文字列のままです。
+        CSV の形式は UtilCsv を参照してください。
+        CSV が不正な場合はクエリが失敗し、何も変更されません。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        csv_text: str
+            The CSV text to add.
+        return_data: bool
+            If true, return the changed objs.
+            If serialKey is set, the object will be returned with
+            the serial number added.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as
+            failed if it affects 0 objects.
+            As with clearAdd, the number of affected objects is the number of
+            cleared objects.
+            If the operation is treated as a failure, the isSuccess flag of the
+            returned QueryResult will be set to false.
+        serial_key: Optional[str]
+            If not null, the add query will assign a unique serial
+            number (integer value) to the specified key.
+            This value is unique per collection.
+            The key must be one of the CSV column names.
+        reset_serial: bool
+            If true, resets the managed serial number to 0.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+            Useful in high-security environments or for autonomous AI programs
+            to record the reason or initiator of a query.
+        """
+        return cls(target, EnumQueryType.clearAddCsv,
+                   csv_text=csv_text,
                    return_data=return_data,
                    must_affect_at_least_one=must_affect_at_least_one,
                    serial_key=serial_key,
@@ -903,5 +1048,8 @@ class QueryBuilder:
             reset_serial=self.reset_serial,
             merge_query_params=self.merge_query_params,
             aggregations=self.aggregations,
-            cause=self.cause
+            cause=self.cause,
+            csv_text=self.csv_text,
+            joins=self.joins,
+            group_by=self.group_by
         )

@@ -15,6 +15,7 @@ from delta_trace_db.query.query_result import QueryResult
 from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.transaction_query_result import TransactionQueryResult
 from delta_trace_db.query.util_query import UtilQuery
+from delta_trace_db.query.util_csv import CsvFormatError, UtilCsv
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -395,6 +396,24 @@ class DeltaTraceDatabase(CloneableFile):
                         hit_count=0,
                         error_message="Operation not permitted."
                     )
+                # CSV はコレクションの作成前に変換し、不正なら何も変更せずに失敗を返す。
+                if q.type in (EnumQueryType.addCsv, EnumQueryType.clearAddCsv):
+                    try:
+                        items = UtilCsv.to_items(q.csv_text)
+                    except CsvFormatError as e:
+                        existing = self._collections.get(q.target)
+                        return QueryResult(
+                            is_success=False,
+                            target=q.target,
+                            type_=q.type,
+                            result=[],
+                            db_length=existing.length if existing is not None else 0,
+                            update_count=0,
+                            hit_count=0,
+                            error_message=str(e)
+                        )
+                    q = q.clone()
+                    q.add_data = items
                 is_exist_col = q.target in self._collections
                 col = self.collection(q.target)
                 match q.type:
@@ -449,7 +468,14 @@ class DeltaTraceDatabase(CloneableFile):
                     case EnumQueryType.merge:
                         r = self._execute_merge_query(q=q)
                     case EnumQueryType.aggregate:
-                        r = col.aggregate(q)
+                        r = col.aggregate(q, join_sources={
+                            j.collection: self._collections[j.collection].raw
+                            for j in (q.joins or []) if j.collection in self._collections
+                        })
+                    case EnumQueryType.addCsv:
+                        r = col.add_all(q)
+                    case EnumQueryType.clearAddCsv:
+                        r = col.clear_add(q)
                 # must_affect_at_least_oneの判定。
                 if q.type in (
                         EnumQueryType.add,
@@ -462,7 +488,9 @@ class DeltaTraceDatabase(CloneableFile):
                         EnumQueryType.clear,
                         EnumQueryType.clearAdd,
                         EnumQueryType.removeCollection,
-                        EnumQueryType.merge
+                        EnumQueryType.merge,
+                        EnumQueryType.addCsv,
+                        EnumQueryType.clearAddCsv
                 ):
                     if q.must_affect_at_least_one and r.update_count == 0 and r.is_success:
                         return QueryResult(

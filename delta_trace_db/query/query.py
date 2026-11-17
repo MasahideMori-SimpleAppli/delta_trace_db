@@ -8,11 +8,13 @@ from delta_trace_db.query.cause.cause import Cause
 from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.aggregate.aggregation import Aggregation
+from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
+from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
 
 class Query(CloneableFile):
     className: str = "Query"
-    version: str = "8"
+    version: str = "9"
 
     def __init__(self, target: str, type_: EnumQueryType, add_data: Optional[List[Dict[str, Any]]] = None,
                  override_data: Optional[Dict[str, Any]] = None, template: Optional[Dict[str, Any]] = None,
@@ -22,7 +24,9 @@ class Query(CloneableFile):
                  rename_after: Optional[str] = None, limit: Optional[int] = None, return_data: bool = False,
                  must_affect_at_least_one: bool = True, serial_key: Optional[str] = None, reset_serial: bool = False,
                  merge_query_params: Optional[MergeQueryParams] = None,
-                 aggregations: Optional[List[Aggregation]] = None, cause: Optional[Cause] = None):
+                 aggregations: Optional[List[Aggregation]] = None, cause: Optional[Cause] = None,
+                 csv_text: Optional[str] = None, joins: Optional[List[AggregateJoin]] = None,
+                 group_by: Optional[List[AggregateGroupKey]] = None):
         """
         (en) This is a query class for DB operations. It is usually built using
         QueryBuilder or RawQueryBuilder.
@@ -115,7 +119,7 @@ class Query(CloneableFile):
             keys, not nested fields.
         reset_serial: bool
             If true, resets the managed serial number to 0 on
-            a clear or clearAdd query.
+            a clear, clearAdd or clearAddCsv query.
         merge_query_params: Optional[MergeQueryParams]
             Dedicated parameters when issuing a merge query.
         aggregations: Optional[List[Aggregation]]
@@ -127,6 +131,17 @@ class Query(CloneableFile):
             program autonomously using artificial intelligence.
             By saving the entire query including this as a log,
             the DB history is recorded.
+        csv_text: Optional[str]
+            Use addCsv or clearAddCsv type only.
+            The CSV text to add. The first record is the header, and each following
+            record becomes an item of {column name: cell text}.
+            All values are added as strings. See UtilCsv for the format.
+        joins: Optional[List[AggregateJoin]]
+            Use aggregate type only. The items of other collections
+            joined to each item before the query node is evaluated.
+        group_by: Optional[List[AggregateGroupKey]]
+            Use aggregate type only. The keys used to group the items.
+            If set, the result contains one dict per group, which can be sorted with sort_obj.
         """
         super().__init__()
         self.target = target
@@ -149,6 +164,9 @@ class Query(CloneableFile):
         self.merge_query_params = merge_query_params
         self.aggregations = aggregations
         self.cause = cause
+        self.csv_text = csv_text
+        self.joins = joins
+        self.group_by = group_by
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Query":
@@ -182,6 +200,13 @@ class Query(CloneableFile):
             if src.get("aggregations") is not None
             else None,
             cause=Cause.from_dict(src["cause"]) if src.get("cause") else None,
+            csv_text=src.get("csvText"),
+            joins=[AggregateJoin.from_dict(e) for e in src["joins"]]
+            if src.get("joins") is not None
+            else None,
+            group_by=[AggregateGroupKey.from_dict(e) for e in src["groupBy"]]
+            if src.get("groupBy") is not None
+            else None,
         )
 
     @override
@@ -196,6 +221,7 @@ class Query(CloneableFile):
                 if self.add_data is not None
                 else None
             ),
+            "csvText": self.csv_text,
             "overrideData": UtilCopy.jsonable_deep_copy(self.override_data),
             "template": UtilCopy.jsonable_deep_copy(self.template),
             "queryNode": self.query_node.to_dict() if self.query_node else None,
@@ -220,6 +246,8 @@ class Query(CloneableFile):
                 if self.aggregations is not None
                 else None
             ),
+            "joins": [e.to_dict() for e in self.joins] if self.joins is not None else None,
+            "groupBy": [e.to_dict() for e in self.group_by] if self.group_by is not None else None,
             "cause": self.cause.to_dict() if self.cause else None,
         }
 

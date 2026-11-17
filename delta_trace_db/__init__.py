@@ -50,9 +50,13 @@ from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.transaction_query_result import TransactionQueryResult
 from delta_trace_db.query.util_query import UtilQuery
+from delta_trace_db.query.util_csv import CsvFormatError, EnumCsvErrorKind, UtilCsv
 
 # --- query (aggregate) ---
+from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
+from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
 from delta_trace_db.query.aggregate.aggregation import Aggregation
+from delta_trace_db.query.aggregate.enum_aggregate_group_unit import EnumAggregateGroupUnit
 from delta_trace_db.query.aggregate.enum_aggregate_type import EnumAggregateType
 
 # --- re-export (decimal_ / rational_ value types) ---
@@ -100,8 +104,14 @@ __all__ = [
     "TransactionQuery",
     "TransactionQueryResult",
     "UtilQuery",
+    "CsvFormatError",
+    "EnumCsvErrorKind",
+    "UtilCsv",
     # aggregate
+    "AggregateGroupKey",
+    "AggregateJoin",
     "Aggregation",
+    "EnumAggregateGroupUnit",
     "EnumAggregateType",
     # re-export (simple_portable_numeric)
     "EnumRoundingMode",

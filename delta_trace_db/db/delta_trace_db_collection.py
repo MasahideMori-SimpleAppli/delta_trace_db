@@ -6,7 +6,8 @@ from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
-from delta_trace_db.query.aggregate.util_aggregate import UtilAggregate
+from delta_trace_db.query.aggregate.util_group import UtilGroup
+from delta_trace_db.query.aggregate.util_join import UtilJoin
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -622,29 +623,41 @@ class Collection(CloneableFile):
         return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), update_count,
                            update_count)
 
-    def aggregate(self, q: Query) -> QueryResult:
+    def aggregate(self, q: Query, join_sources: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> QueryResult:
         """
         (en) Calculates the aggregations of the query for the matched items.
-        If the definitions are invalid or a value cannot be converted,
+        The joins of the query are applied before the query node is evaluated,
+        and the items are grouped by the group keys of the query.
+        If the definitions are invalid, a join fails or a value cannot be converted,
         a failed result with the reason in error_message is returned.
 
         (ja) 条件に一致したアイテムについて、クエリの集計を計算します。
-        定義が不正な場合や値を変換できない場合は、error_message に理由を入れた
-        失敗の結果を返します。
+        クエリの結合は検索ノードの評価の前に適用され、
+        アイテムはクエリのグループキーでグループ化されます。
+        定義が不正な場合、結合に失敗した場合、値を変換できない場合は、
+        error_message に理由を入れた失敗の結果を返します。
 
         Parameters
         ----------
         q: Query
             The query.
+        join_sources: Optional[Dict[str, List[Dict[str, Any]]]]
+            The items of each joined collection, keyed by the collection name.
+            A collection that does not exist must not be included.
         """
-        items = [item for item in self._data if q.query_node is None or self._evaluate(item, q.query_node)]
+        items: List[Dict[str, Any]] = []
         try:
-            r = UtilAggregate.calculate(items, q.aggregations or [])
+            rows = self._data if q.joins is None else UtilJoin.join(self._data, q.joins, join_sources or {})
+            items = [row for row in rows if q.query_node is None or self._evaluate(row, q.query_node)]
+            r = UtilGroup.calculate(items, q.group_by or [], q.aggregations or [])
+            # Python の sort は安定ソートなので、Dart版と同じ順になる。
+            if q.group_by is not None and q.sort_obj is not None:
+                r.sort(key=functools.cmp_to_key(q.sort_obj.get_comparator()))
         except ValueError as e:
             return QueryResult(is_success=False, target=q.target, type_=q.type, result=[],
                                db_length=len(self._data), update_count=0, hit_count=len(items),
                                error_message=str(e))
-        return QueryResult(is_success=True, target=q.target, type_=q.type, result=[r],
+        return QueryResult(is_success=True, target=q.target, type_=q.type, result=r,
                            db_length=len(self._data), update_count=0, hit_count=len(items))
 
     def count(self, q: Query) -> QueryResult:

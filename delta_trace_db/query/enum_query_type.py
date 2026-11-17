@@ -23,3 +23,5 @@ class EnumQueryType(Enum):
     removeCollection = "removeCollection" # A special query that is not allowed in a transaction.
     merge = "merge"
     aggregate = "aggregate"  # read only, calculates aggregations.
+    addCsv = "addCsv"  # add items converted from CSV text.
+    clearAddCsv = "clearAddCsv"  # clear then add items converted from CSV text.

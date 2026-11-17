@@ -59,32 +59,65 @@ class UtilAggregate:
 
     @staticmethod
     def _calculate_one(items: List[Dict[str, Any]], a: Aggregation) -> Any:
+        if a.field is not None and a.fields is not None:
+            raise ValueError("Specify either field or fields, not both.")
+        if a.fields is not None and len(a.fields) == 0:
+            raise ValueError("fields must not be empty.")
+        paths = a.fields if a.fields is not None else ([a.field] if a.field is not None else None)
         if a.type == EnumAggregateType.count_:
-            if a.field is None:
+            if paths is None:
                 return len(items)
-            return sum(1 for e in items if UtilField.get_nested_field_value(e, a.field) is not None)
-        if a.field is None:
+            return sum(1 for e in items
+                       if all(UtilField.get_nested_field_value(e, p) is not None for p in paths))
+        if paths is None:
             raise ValueError(f"{a.type.name} requires a field.")
         if a.v_type == EnumValueType.floatStrict_:
-            return UtilAggregate._calculate_float(UtilAggregate._values(items, a, UtilAggregate._to_float),
-                                                  a.type)
+            return UtilAggregate._calculate_float(
+                UtilAggregate._values(items, a, paths, UtilAggregate._to_float), a.type)
         if a.v_type in (EnumValueType.decimal_, EnumValueType.rational_):
             return UtilAggregate._calculate_exact(
-                UtilAggregate._values(items, a, lambda v: UtilPortableNumeric.convert(v, a.v_type)), a)
+                UtilAggregate._values(items, a, paths, lambda v: UtilPortableNumeric.convert(v, a.v_type)), a)
         raise ValueError(f"{a.type.name} does not support vType {a.v_type.name}.")
 
     @staticmethod
-    def _values(items: List[Dict[str, Any]], a: Aggregation, convert: Callable[[Any], Any]) -> List[Any]:
-        """Converts the non-None field values. Raises ValueError on failure."""
+    def _values(items: List[Dict[str, Any]], a: Aggregation, paths: List[str],
+                convert: Callable[[Any], Any]) -> List[Any]:
+        """
+        (en) Converts the values of paths of each item and returns their products.
+        Items with a None value in any of paths are skipped.
+
+        (ja) 各アイテムの paths の値を変換し、その積を返します。
+        paths のいずれかの値が None のアイテムは除外します。
+
+        Parameters
+        ----------
+        items: List[Dict[str, Any]]
+            The target items.
+        a: Aggregation
+            The aggregation.
+        paths: List[str]
+            The field paths. One path for field.
+        convert: Callable[[Any], Any]
+            Converts a value.
+
+        Raises
+        ------
+        ValueError
+            If a value cannot be converted.
+        """
         r = []
         for item in items:
-            v = UtilField.get_nested_field_value(item, a.field)
-            if v is None:
+            raw = [UtilField.get_nested_field_value(item, p) for p in paths]
+            if any(v is None for v in raw):
                 continue
-            try:
-                r.append(convert(v))
-            except (ValueError, TypeError, ZeroDivisionError, OverflowError):
-                raise ValueError(f"Cannot convert the value of field '{a.field}' to {a.v_type.name}: {v!r}")
+            product = None
+            for p, v in zip(paths, raw):
+                try:
+                    c = convert(v)
+                except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+                    raise ValueError(f"Cannot convert the value of field '{p}' to {a.v_type.name}.")
+                product = c if product is None else product * c
+            r.append(product)
         return r
 
     @staticmethod

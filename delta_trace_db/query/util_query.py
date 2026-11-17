@@ -46,8 +46,12 @@ class UtilQuery:
         """
         (en) Checks the collection operation permissions for the target query and
         returns true if there are no problems.
+        For an aggregate query with joins, the search or searchOne permission on
+        each joined collection is also required.
 
         (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
+        結合を含む aggregate クエリでは、結合する各コレクションの search または
+        searchOne の権限も必要です。
 
         Parameters
         ----------
@@ -82,7 +86,13 @@ class UtilQuery:
         if q.target not in collection_permissions:
             return False
         p: Permission = collection_permissions[q.target]
-        return q.type in p.allows
+        if q.type not in p.allows:
+            return False
+        # aggregate の結合先は読み取り権限が必要。
+        for j in q.joins or []:
+            if not UtilQuery._can_read(j.collection, collection_permissions):
+                return False
+        return True
 
     @staticmethod
     def _can_read(collection: str, perms: Dict[str, Permission]) -> bool:

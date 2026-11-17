@@ -9,6 +9,8 @@ from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.cause.cause import Cause
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.aggregate.aggregation import Aggregation
+from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
+from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
 
 class RawQueryBuilder(QueryBuilder):
@@ -34,6 +36,9 @@ class RawQueryBuilder(QueryBuilder):
             merge_query_params: Optional[MergeQueryParams] = None,
             aggregations: Optional[List[Aggregation]] = None,
             cause: Optional[Cause] = None,
+            csv_text: Optional[str] = None,
+            joins: Optional[List[AggregateJoin]] = None,
+            group_by: Optional[List[AggregateGroupKey]] = None,
     ):
         super().__init__(
             target=target,
@@ -53,7 +58,10 @@ class RawQueryBuilder(QueryBuilder):
             reset_serial=reset_serial,
             merge_query_params=merge_query_params,
             aggregations=aggregations,
-            cause=cause
+            cause=cause,
+            csv_text=csv_text,
+            joins=joins,
+            group_by=group_by
         )
         self.raw_add_data = raw_add_data
         self.template = template
@@ -273,29 +281,42 @@ class RawQueryBuilder(QueryBuilder):
     @classmethod
     def aggregate(cls, target: str, aggregations: List[Aggregation],
                   query_node: Optional[QueryNode] = None,
-                  cause: Optional[Cause] = None) -> "RawQueryBuilder":
+                  cause: Optional[Cause] = None,
+                  joins: Optional[List[AggregateJoin]] = None,
+                  group_by: Optional[List[AggregateGroupKey]] = None,
+                  sort_obj: Optional[AbstractSort] = None) -> "RawQueryBuilder":
         """
         (en) Calculates aggregations such as count, sum, min, max and mean
         for the items that match the criteria.
-        The result is returned as a single dict in QueryResult.result,
-        whose keys are the Aggregation.output_key values,
-        and QueryResult.hit_count is the number of matched items.
-        If a value cannot be converted, the query fails.
+        Without group_by, the result is returned as a single dict in QueryResult.result,
+        whose keys are the Aggregation.output_key values.
+        With group_by, QueryResult.result contains one dict per group, which has the
+        AggregateGroupKey.output_key values followed by the aggregation results.
+        The groups are in the order in which they first appear, or sorted by sort_obj.
+        QueryResult.hit_count is the number of matched items.
+        If a value cannot be converted or a join fails, the query fails.
         Security: treat the aggregate permission as equivalent to read (search)
         access. Even though no items are returned, the contents can be discovered,
         e.g. by repeating ``count_`` with FieldStartsWith while extending the prefix
-        one character at a time, and ``min_`` / ``max_`` return field values directly.
+        one character at a time, and ``min_`` / ``max_`` and the group keys return
+        field values directly. With joins, the executing user also needs the search or
+        searchOne permission on each joined collection.
 
         (ja) 条件に一致するアイテムについて、件数・合計・最小・最大・平均などの
         集計を計算します。
-        結果は QueryResult.result に1つの辞書として返され、
+        group_by がない場合、結果は QueryResult.result に1つの辞書として返され、
         そのキーは Aggregation.output_key の値です。
+        group_by がある場合、QueryResult.result にはグループごとに1つの辞書が入り、
+        AggregateGroupKey.output_key の値と、それに続く集計結果を持ちます。
+        グループは最初に現れた順、または sort_obj で並べ替えた順になります。
         QueryResult.hit_count は条件に一致した件数です。
-        値を変換できない場合、クエリは失敗します。
+        値を変換できない場合や結合に失敗した場合、クエリは失敗します。
         セキュリティ：aggregate の権限は、読み取り（search）の権限と同等に扱って
         ください。アイテム自体は返されませんが、例えば FieldStartsWith の前方一致を
         1文字ずつ伸ばしながら ``count_`` を繰り返すことで内容を特定できます。
-        また、``min_`` / ``max_`` はフィールドの値をそのまま返します。
+        また、``min_`` / ``max_`` とグループキーはフィールドの値をそのまま返します。
+        joins を使う場合、実行するユーザーは結合する各コレクションについても
+        search または searchOne の権限が必要です。
 
         Parameters
         ----------
@@ -305,14 +326,24 @@ class RawQueryBuilder(QueryBuilder):
             The aggregation definitions.
         query_node: Optional[QueryNode]
             This is the node object used for the search.
-            If None, all items are targeted.
+            If None, all items are targeted. With joins, it is evaluated on the
+            joined items, so the fields of joined items can be specified as "alias.field".
         cause: Optional[Cause]
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
             to record the reason or initiator of a query.
+        joins: Optional[List[AggregateJoin]]
+            The items of other collections joined to each item. See AggregateJoin.
+        group_by: Optional[List[AggregateGroupKey]]
+            The keys used to group the items. See AggregateGroupKey.
+        sort_obj: Optional[AbstractSort]
+            Used only with group_by. Sorts the result dicts.
+            Specify the output keys of the group keys or aggregations as the fields.
+            Output keys that contain a dot cannot be specified, so set an alias.
         """
         return cls(target=target, type_=EnumQueryType.aggregate, query_node=query_node,
-                   aggregations=aggregations, cause=cause)
+                   aggregations=aggregations, cause=cause, joins=joins, group_by=group_by,
+                   sort_obj=sort_obj)
 
     @classmethod
     def clear(cls, target: str, must_affect_at_least_one: bool = True, reset_serial: bool = False,
@@ -430,5 +461,8 @@ class RawQueryBuilder(QueryBuilder):
             reset_serial=self.reset_serial,
             merge_query_params=self.merge_query_params,
             aggregations=self.aggregations,
-            cause=self.cause
+            cause=self.cause,
+            csv_text=self.csv_text,
+            joins=self.joins,
+            group_by=self.group_by
         )
