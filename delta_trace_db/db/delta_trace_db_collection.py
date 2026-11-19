@@ -742,5 +742,5 @@ class Collection(CloneableFile):
             if q.return_data:
                 added_items.extend(add_data)
         self.notify_listeners()
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(added_items), len(self._data), pre_len,
-                           pre_len)
+        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(added_items), len(self._data),
+                           pre_len + len(add_data), pre_len)

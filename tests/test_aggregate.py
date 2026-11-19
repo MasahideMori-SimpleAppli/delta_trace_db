@@ -128,6 +128,10 @@ def test_errors():
         r = _run(db, [a])
         assert r.is_success is False, a.to_dict()
         assert r.error_message is not None
+    # field and fields fail with the same message.
+    for a in [Aggregation(EnumAggregateType.sum_, field="qty", v_type=EnumValueType.decimal_),
+              Aggregation(EnumAggregateType.sum_, fields=["price", "qty"], v_type=EnumValueType.decimal_)]:
+        assert _run(db, [a]).error_message == "Cannot convert the value of field 'qty' to decimal_."
     # Duplicate key.
     r = _run(db, [Aggregation(EnumAggregateType.count_),
                   Aggregation(EnumAggregateType.sum_, field="qty", alias="count_")])

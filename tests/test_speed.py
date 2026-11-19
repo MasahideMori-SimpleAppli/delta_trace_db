@@ -1,7 +1,7 @@
 # coding: utf-8
 import json
 import random
-from datetime import datetime
+from datetime import datetime, timedelta
 from copy import deepcopy
 
 from file_state_manager.cloneable_file import CloneableFile
@@ -11,8 +11,8 @@ from delta_trace_db.query.nodes.logical_node import OrNode
 from delta_trace_db.query.query_builder import QueryBuilder
 from delta_trace_db.query.query_result import QueryResult
 from delta_trace_db.query.sort.single_sort import SingleSort
-from delta_trace_db import (Aggregation, EnumAggregateType, EnumRoundingMode, EnumValueType,
-                            RawQueryBuilder)
+from delta_trace_db import (AggregateGroupKey, Aggregation, EnumAggregateGroupUnit, EnumAggregateType,
+                            EnumRoundingMode, EnumValueType, RawQueryBuilder)
 
 
 class User(CloneableFile):
@@ -306,6 +306,9 @@ def test_speed_aggregate():
             "status": "paid" if i % 2 == 0 else "cancel",
             "price": f"{i // 100}.{i % 100:02d}",
             "score": i * 0.5,
+            "customer": f"C{i % 200:03d}",
+            # Date-times without a time zone, every 10 minutes from 2025-01-01.
+            "date": (datetime(2025, 1, 1) + timedelta(minutes=i * 10)).isoformat(),
         }
         for i in range(records_count)
     ]
@@ -346,3 +349,11 @@ def test_speed_aggregate():
     measure("getAll with SingleSort (decimal_, reversed)", RawQueryBuilder.get_all(
         target="orders",
         sort_obj=SingleSort(field="price", reversed_=True, v_type=EnumValueType.decimal_)).build())
+    count_sum = [Aggregation(EnumAggregateType.count_), Aggregation(EnumAggregateType.sum_, field="score")]
+    measure("aggregate count_, sum_ grouped by customer", RawQueryBuilder.aggregate(
+        target="orders", aggregations=count_sum, group_by=[AggregateGroupKey("customer")]).build())
+    measure("aggregate count_, sum_ grouped by month of date-time strings", RawQueryBuilder.aggregate(
+        target="orders", aggregations=count_sum,
+        group_by=[AggregateGroupKey("date", unit=EnumAggregateGroupUnit.month, utc_offset_minutes=540)]).build())
+    measure("getAll with SingleSort (datetime_)", RawQueryBuilder.get_all(
+        target="orders", sort_obj=SingleSort(field="date", v_type=EnumValueType.datetime_)).build())

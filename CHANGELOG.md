@@ -3,6 +3,13 @@
 * Updated `simple_portable_numeric` to 0.1.0.
   The rounding mode `up` (away from zero) can be used in `aggregate` queries,
   and the new methods such as `PortableDecimal.parse_lenient`, `pow`, `to_int` and `PortableRational.to_decimal_exact` are available.
+* `clearAdd` and `clearAddCsv`: `updateCount` is now the number of cleared items plus the number of
+  added items (it was the number of cleared items only). Previously, these queries failed with
+  `mustAffectAtLeastOne` (the default) when the collection was empty, even though the items were added.
+  A query that adds no items to an empty collection still fails.
+* `aggregate` query: grouping by date-time (`AggregateGroupKey.unit`) is faster.
+* `aggregate` query: aggregations with `field` are as fast as in 0.3.0 again. Since 0.4.0, they were
+  calculated in the same way as `fields` (products of fields), which was slower.
 
 ## 0.4.0 (2026-11-17)
 

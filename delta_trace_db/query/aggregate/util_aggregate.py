@@ -105,17 +105,28 @@ class UtilAggregate:
         ValueError
             If a value cannot be converted.
         """
+        def convert_one(path: str, value: Any) -> Any:
+            try:
+                return convert(value)
+            except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+                raise ValueError(f"Cannot convert the value of field '{path}' to {a.v_type.name}.")
+
         r = []
+        # field の場合は、要素ごとにリストを作らずに処理する。
+        if len(paths) == 1:
+            p = paths[0]
+            for item in items:
+                v = UtilField.get_nested_field_value(item, p)
+                if v is not None:
+                    r.append(convert_one(p, v))
+            return r
         for item in items:
             raw = [UtilField.get_nested_field_value(item, p) for p in paths]
             if any(v is None for v in raw):
                 continue
             product = None
             for p, v in zip(paths, raw):
-                try:
-                    c = convert(v)
-                except (ValueError, TypeError, ZeroDivisionError, OverflowError):
-                    raise ValueError(f"Cannot convert the value of field '{p}' to {a.v_type.name}.")
+                c = convert_one(p, v)
                 product = c if product is None else product * c
             r.append(product)
         return r

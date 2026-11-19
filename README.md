@@ -174,57 +174,66 @@ Below is an example result from a Ryzen 5 3500 machine (Python 3.12.3):
 ```text
 tests/test_speed.py speed test for 100000 records
 start add
-end add: 346 ms
+end add: 343 ms
 start getAll (with object convert)
-end getAll: 682 ms
+end getAll: 668 ms
 returnsLength: 100000
 start save (with json string convert)
-end save: 484 ms
+end save: 474 ms
 start load (with json string convert)
-end load: 587 ms
+end load: 573 ms
 start search (with object convert)
-end search: 924 ms
+end search: 912 ms
 returnsLength: 100000
 start search paging, half limit pre search (with object convert)
-end search paging: 468 ms
+end search paging: 458 ms
 returnsLength: 50000
 start searchOne, the last index object search (with object convert)
 end searchOne: 37 ms
 returnsLength: 1
 start update at half index and last index object
-end update: 93 ms
+end update: 94 ms
 start updateOne of half index object
-end updateOne: 19 ms
+end updateOne: 18 ms
 start conformToTemplate
-end conformToTemplate: 82 ms
+end conformToTemplate: 83 ms
 start delete half object (with object convert)
-end delete: 688 ms
+end delete: 667 ms
 returnsLength: 50000
 start deleteOne for last object (with object convert)
-end deleteOne: 23 ms
+end deleteOne: 22 ms
 returnsLength: 1
 start add with serialKey
 end add with serialKey: 99 ms
 addedCount:100000
-aggregate speed test for 100000 records
+.aggregate speed test for 100000 records
 start aggregate count_ with condition
-end aggregate count_ with condition: 33 ms
+end aggregate count_ with condition: 32 ms
 result:{'count_': 50000}
 start aggregate sum_, min_, max_, mean_ (floatStrict_, number values)
-end aggregate sum_, min_, max_, mean_ (floatStrict_, number values): 195 ms
+end aggregate sum_, min_, max_, mean_ (floatStrict_, number values): 200 ms
 result:{'sum_score': 2499975000.0, 'min_score': 0.0, 'max_score': 49999.5, 'mean_score': 24999.75}
 start aggregate sum_, min_, max_, mean_ (decimal_, string values)
-end aggregate sum_, min_, max_, mean_ (decimal_, string values): 1108 ms
+end aggregate sum_, min_, max_, mean_ (decimal_, string values): 1117 ms
 result:{'sum_price': '49999500.00', 'min_price': '0.00', 'max_price': '999.99', 'mean_price': '500.00'}
 start aggregate sum_, min_, max_, mean_ (rational_, string values)
-end aggregate sum_, min_, max_, mean_ (rational_, string values): 1639 ms
+end aggregate sum_, min_, max_, mean_ (rational_, string values): 1598 ms
 result:{'sum_price': '49999500', 'min_price': '0', 'max_price': '99999/100', 'mean_price': '99999/200'}
 start getAll with SingleSort (decimal_, reversed)
-end getAll with SingleSort (decimal_, reversed): 8123 ms
-result:{'status': 'cancel', 'price': '999.99', 'score': 49999.5}
+end getAll with SingleSort (decimal_, reversed): 8310 ms
+result:{'status': 'cancel', 'price': '999.99', 'score': 49999.5, 'customer': 'C199', 'date': '2026-11-26T10:30:00'}
+start aggregate count_, sum_ grouped by customer
+end aggregate count_, sum_ grouped by customer: 370 ms
+result:{'customer': 'C121', 'count_': 500, 'sum_score': 12505250.0}
+start aggregate count_, sum_ grouped by month of date-time strings
+end aggregate count_, sum_ grouped by month of date-time strings: 595 ms
+result:{'date': '2026-06', 'count_': 4320, 'sum_score': 165161160.0}
+start getAll with SingleSort (datetime_)
+end getAll with SingleSort (datetime_): 5471 ms
+result:{'status': 'paid', 'price': '0.00', 'score': 0.0, 'customer': 'C000', 'date': '2025-01-01T00:00:00'}
 ```
 
-With `decimal_` and `rational_`, values are converted at each comparison, so sorting by these types is much slower than sorting numbers.
+With `decimal_`, `rational_` and `datetime_`, values are converted at each comparison, so sorting by these types is much slower than sorting numbers.
 
 ## Future plans
 

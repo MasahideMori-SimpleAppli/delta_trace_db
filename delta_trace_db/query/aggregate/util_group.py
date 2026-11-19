@@ -59,10 +59,12 @@ class UtilGroup:
             output_keys.add(g.output_key)
         if not group_by:
             return [UtilAggregate.calculate(items, aggregations)]
+        tzs = [timezone(timedelta(minutes=g.utc_offset_minutes if g.utc_offset_minutes is not None else 0))
+               for g in group_by]
         keys: Dict[str, List[Any]] = {}
         groups: Dict[str, List[Dict[str, Any]]] = {}
         for item in items:
-            values = [UtilGroup._key_value(item, g) for g in group_by]
+            values = [UtilGroup._key_value(item, g, tz) for g, tz in zip(group_by, tzs)]
             k = _json_key(values)
             keys.setdefault(k, values)
             groups.setdefault(k, []).append(item)
@@ -108,7 +110,7 @@ class UtilGroup:
                 raise ValueError("startMonth must be 1-12.")
 
     @staticmethod
-    def _key_value(item: Dict[str, Any], g: AggregateGroupKey) -> Any:
+    def _key_value(item: Dict[str, Any], g: AggregateGroupKey, tz: timezone) -> Any:
         """
         (en) Returns the key value of an item for a group key.
 
@@ -120,6 +122,8 @@ class UtilGroup:
             The item.
         g: AggregateGroupKey
             The group key.
+        tz: timezone
+            The time zone in which the periods are divided (UTC + utc_offset_minutes of g).
 
         Raises
         ------
@@ -135,10 +139,8 @@ class UtilGroup:
             d = None
         if d is None:
             raise ValueError(f"Cannot read the value of field '{g.field}' as a date-time.")
-        offset = g.utc_offset_minutes if g.utc_offset_minutes is not None else 0
-        # 区切りに使うタイムゾーンでの日時にする。
-        tz = timezone(timedelta(minutes=offset))
-        t = UtilValueParse.to_aware(d, offset).astimezone(tz)
+        # 区切りに使うタイムゾーンでの日時にする。naive な値は、そのタイムゾーンでの日時そのもの。
+        t = d.astimezone(tz) if UtilValueParse.is_aware(d) else d
         start_month = g.start_month if g.start_month is not None else 1
         i = (t.month - start_month + 12) % 12
         if g.unit == EnumAggregateGroupUnit.day:

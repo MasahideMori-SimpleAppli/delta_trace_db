@@ -63,3 +63,13 @@ def test_clear_add():
     assert db.collection("user").length == 3
     assert r4.is_success is True
     assert db.collection("user").raw[0]["id"] == 3
+    assert r4.update_count == 6
+
+
+def test_clear_add_to_empty_collection():
+    db = DeltaTraceDatabase()
+    r1 = db.execute_query(RawQueryBuilder.clear_add(target="user", raw_add_data=[{"id": -1}, {"id": -1}]).build())
+    assert r1.is_success is True
+    assert r1.update_count == 2
+    r2 = db.execute_query(RawQueryBuilder.clear_add(target="empty", raw_add_data=[]).build())
+    assert r2.is_success is False
