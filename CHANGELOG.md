@@ -1,3 +1,9 @@
+## Unreleased
+
+* Updated `simple_portable_numeric` to 0.1.0.
+  The rounding mode `up` (away from zero) can be used in `aggregate` queries,
+  and the new methods such as `PortableDecimal.parse_lenient`, `pow`, `to_int` and `PortableRational.to_decimal_exact` are available.
+
 ## 0.4.0 (2026-11-17)
 
 * Added the `addCsv` and `clearAddCsv` query types. They take CSV text (`csvText`) and add its rows
