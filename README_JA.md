@@ -30,6 +30,10 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 
 📘 [オンラインドキュメント](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
+🤖 [AI コーディングアシスタント向けの Agent Skills](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
+Python 用のスキル（[skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_docs/tree/main/skills/delta-trace-db-python)）を使うと、
+API を毎回説明しなくても、AI コーディングアシスタントが DeltaTraceDB のコードを正しく書けるようになります。
+
 ## クイックスタート
 
 サーバーサイドコードの簡単な例を以下に示します。  

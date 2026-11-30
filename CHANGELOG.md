@@ -1,3 +1,12 @@
+## 0.7.0 (2026-12-01)
+
+* Added `UtilCsv.from_items`, which converts items to CSV text (the reverse of `UtilCsv.to_items`).
+  Nested maps and lists are written as JSON, and doubles are written without exponent,
+  so the output is the same in the Dart and Python versions.
+* `UtilCsv.to_items`: a line of only `""` at the end of the CSV is now read as an item with an empty value
+  (it was ignored as an empty line).
+* Added links to the Agent Skills for AI coding assistants to the README.
+
 ## 0.6.0 (2026-12-01)
 
 * Only `add`, `addCsv`, `clearAdd` and `clearAddCsv` queries create a missing collection.
