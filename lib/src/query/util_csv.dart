@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// (en) The kind of error found while reading a CSV file.
 ///
 /// (ja) CSV ファイルの読み込みで見つかったエラーの種類です。
@@ -41,11 +43,11 @@ class CsvFormatError implements Exception {
   String toString() => 'CsvFormatError(${kind.name}, line $line)';
 }
 
-/// (en) Reads CSV text into items for DeltaTraceDB.
-/// This is used by the addCsv and clearAddCsv queries.
+/// (en) Converts between CSV text and items of DeltaTraceDB.
+/// Reading is used by the addCsv and clearAddCsv queries.
 ///
-/// (ja) CSV のテキストを DeltaTraceDB の要素に変換します。
-/// addCsv 及び clearAddCsv クエリで使用されます。
+/// (ja) CSV のテキストと DeltaTraceDB の要素を相互に変換します。
+/// 読み込みは addCsv 及び clearAddCsv クエリで使用されます。
 class UtilCsv {
   /// (en) Converts CSV text to a list of maps.
   /// The first record is the header, and each following record becomes
@@ -53,14 +55,16 @@ class UtilCsv {
   /// Values are separated by commas, may be enclosed in double quotes
   /// (`""` inside quotes is a quote, and quoted values may contain line breaks),
   /// and lines end with LF, CRLF or CR. A leading BOM and trailing empty lines
-  /// are ignored.
+  /// are ignored. A line of only `""` is not an empty line, but a record with
+  /// an empty value.
   ///
   /// (ja) CSV のテキストを Map のリストに変換します。
   /// 最初のレコードをヘッダーとし、以降の各レコードを {列名: セルの文字列} の
   /// Map にします。値は全て文字列のままです。
   /// 値はカンマ区切りで、ダブルクォートで囲めます（囲んだ中の `""` は引用符1つで、
   /// 改行も含められます）。行末は LF、CRLF、CR のいずれかです。
-  /// 先頭の BOM と末尾の空行は無視します。
+  /// 先頭の BOM と末尾の空行は無視します。`""` だけの行は空行ではなく、
+  /// 空の値を持つレコードです。
   ///
   /// * [text] : The CSV text.
   ///
@@ -69,9 +73,7 @@ class UtilCsv {
     final records = _parse(
       text.startsWith('\uFEFF') ? text.substring(1) : text,
     );
-    while (records.isNotEmpty &&
-        records.last.$2.length == 1 &&
-        records.last.$2.first.isEmpty) {
+    while (records.isNotEmpty && records.last.$3) {
       records.removeLast();
     }
     if (records.isEmpty) return [];
@@ -81,7 +83,7 @@ class UtilCsv {
       throw CsvFormatError(EnumCsvErrorKind.header, 0);
     }
     final items = <Map<String, dynamic>>[];
-    for (final (line, cells) in records.skip(1)) {
+    for (final (line, cells, _) in records.skip(1)) {
       if (cells.length != header.length) {
         throw CsvFormatError(EnumCsvErrorKind.columnCount, line);
       }
@@ -90,14 +92,117 @@ class UtilCsv {
     return items;
   }
 
-  /// (en) Splits CSV text into records of cells,
-  /// each with the line number where it starts.
+  /// (en) Converts a list of maps to CSV text. This is the reverse of
+  /// [toItems]. The first record is the header, and the columns are the
+  /// top-level keys of all items in the order they first appear.
+  /// Values are written as follows: null and missing keys as empty cells,
+  /// strings as they are, bools as `true` / `false`, ints in decimal,
+  /// doubles in plain notation without exponent (e.g. `10000000000000000.0`,
+  /// `0.00001`, and `NaN`, `Infinity`, `-Infinity`), and maps and lists as
+  /// JSON without spaces, at any depth. The output is the same as the Python
+  /// version. Records end with CRLF, and only values that contain a comma,
+  /// a double quote or a line break are enclosed in double quotes.
+  /// With only one column, an empty value is written as `""`, so that it is
+  /// not read as an empty line. No BOM is added.
   ///
-  /// (ja) CSV のテキストを、開始行番号付きのセルのレコードに分割します。
+  /// (ja) Map のリストを CSV のテキストに変換します。[toItems] の逆の変換です。
+  /// 最初のレコードはヘッダーで、列は全要素の第1階層のキーを最初に出てきた順で
+  /// 並べたものです。値は次のように書きます：null とキーが無い場合は空のセル、
+  /// 文字列はそのまま、bool は `true` / `false`、int は10進数、double は指数を
+  /// 使わない表記（例：`10000000000000000.0`、`0.00001`、及び `NaN`、`Infinity`、
+  /// `-Infinity`）、Map とリストは深さに関係なく空白無しの JSON。
+  /// 出力は Python 版と同じです。各レコードは CRLF で終わり、カンマ、
+  /// ダブルクォート、改行を含む値だけをダブルクォートで囲みます。
+  /// 列が1つだけの場合、空の値は空行と読まれないように `""` と書きます。
+  /// BOM は付けません。
+  ///
+  /// * [items] : The items to convert.
+  ///
+  /// Throws [ArgumentError] if a value cannot be converted, such as
+  /// a DateTime, or NaN in a map or list.
+  static String fromItems(List<Map<String, dynamic>> items) {
+    final columns = <String>{for (final item in items) ...item.keys};
+    if (columns.isEmpty) return '';
+    final sb = StringBuffer();
+    void writeRecord(Iterable<String> cells) {
+      final line = cells.map(_quote).join(',');
+      sb.write(line.isEmpty ? '""' : line);
+      sb.write('\r\n');
+    }
+
+    writeRecord(columns);
+    for (final item in items) {
+      writeRecord(columns.map((c) => _cell(item[c])));
+    }
+    return sb.toString();
+  }
+
+  /// (en) Returns the cell text of a value. See [fromItems].
+  ///
+  /// (ja) 値のセルの文字列を返します。[fromItems] を参照してください。
+  ///
+  /// * [value] : The value.
+  static String _cell(dynamic value) {
+    if (value == null) return '';
+    if (value is String) return value;
+    if (value is bool || value is int) return value.toString();
+    if (value is double) return _plainDouble(value);
+    if (value is Map || value is List) {
+      try {
+        return jsonEncode(value);
+      } on JsonUnsupportedObjectError {
+        throw ArgumentError('A map or list value cannot be converted to JSON.');
+      }
+    }
+    throw ArgumentError('Unsupported value type: ${value.runtimeType}');
+  }
+
+  /// (en) Returns a double in plain notation without exponent.
+  /// The digits are the shortest ones that give the same double,
+  /// which are the same as those of the Python version.
+  ///
+  /// (ja) double を指数を使わない表記で返します。桁は同じ double に戻る最短のもので、
+  /// Python 版と同じです。
+  ///
+  /// * [value] : The value.
+  static String _plainDouble(double value) {
+    if (value.isNaN) return 'NaN';
+    if (value.isInfinite) return value > 0 ? 'Infinity' : '-Infinity';
+    final s = value.toString();
+    final e = s.indexOf('e');
+    if (e < 0) return s;
+    final sign = s.startsWith('-') ? '-' : '';
+    final mantissa = s.substring(sign.length, e);
+    final dot = mantissa.indexOf('.');
+    final digits = mantissa.replaceFirst('.', '');
+    final point =
+        (dot < 0 ? mantissa.length : dot) + int.parse(s.substring(e + 1));
+    if (point <= 0) return '${sign}0.${'0' * -point}$digits';
+    if (point >= digits.length) {
+      return '$sign$digits${'0' * (point - digits.length)}.0';
+    }
+    return '$sign${digits.substring(0, point)}.${digits.substring(point)}';
+  }
+
+  /// (en) Encloses a cell in double quotes if it contains a comma,
+  /// a double quote or a line break.
+  ///
+  /// (ja) カンマ、ダブルクォート、改行を含むセルをダブルクォートで囲みます。
+  ///
+  /// * [cell] : The cell text.
+  static String _quote(String cell) {
+    if (!cell.contains(RegExp('[,"\\r\\n]'))) return cell;
+    return '"${cell.replaceAll('"', '""')}"';
+  }
+
+  /// (en) Splits CSV text into records of cells,
+  /// each with the line number where it starts and whether it is an empty line.
+  ///
+  /// (ja) CSV のテキストを、開始行番号と空行かどうか付きのセルのレコードに分割します。
   ///
   /// * [text] : The CSV text without a BOM.
-  static List<(int, List<String>)> _parse(String text) {
-    final records = <(int, List<String>)>[];
+  static List<(int, List<String>, bool)> _parse(String text) {
+    final records = <(int, List<String>, bool)>[];
     var cells = <String>[];
     final cell = StringBuffer();
     var line = 1;
@@ -106,9 +211,10 @@ class UtilCsv {
     var afterQuote = false;
     var i = 0;
     void endRecord() {
+      final isEmptyLine = cells.isEmpty && cell.isEmpty && !afterQuote;
       cells.add(cell.toString());
       cell.clear();
-      records.add((recordLine, cells));
+      records.add((recordLine, cells, isEmptyLine));
       cells = <String>[];
       afterQuote = false;
     }
