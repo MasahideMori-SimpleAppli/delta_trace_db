@@ -1,3 +1,13 @@
+## 0.6.0 (2026-12-01)
+
+* Only `add`, `addCsv`, `clearAdd` and `clearAddCsv` queries create a missing collection.
+  Other queries (e.g. `search`, `count`, `delete`, `clear` and `merge`) no longer create an empty
+  collection, and return the same result as for an empty collection.
+  Calling `collection()` directly or adding a listener with `add_listener` still creates a missing collection.
+* `datetime_`: a time with hour 24 (e.g. `2025-01-01T24:00:00Z`) is now a conversion failure on Python 3.14
+  and later as well, in the same way as the Dart version. Python 3.14 itself accepts it as 00:00 of the next day.
+* Improved the documentation on date-time comparisons.
+
 ## 0.5.0 (2026-11-20)
 
 * Updated `simple_portable_numeric` to 0.1.0.

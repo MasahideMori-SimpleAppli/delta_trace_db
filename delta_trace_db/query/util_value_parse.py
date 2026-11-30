@@ -173,9 +173,12 @@ class UtilValueParse:
         m = _DATETIME_PATTERN.fullmatch(text)
         if m is None:
             raise ValueError(f"Invalid datetime: {text!r}")
-        if (m.group(9) is not None and int(m.group(9)) > 23) or (m.group(10) is not None and int(m.group(10)) > 59):
+        if (m.group(5) is not None and int(m.group(5)) > 23) \
+                or (m.group(9) is not None and int(m.group(9)) > 23) \
+                or (m.group(10) is not None and int(m.group(10)) > 59):
             raise ValueError(f"Invalid datetime: {text!r}")
-        # Out-of-range dates and times are rejected by fromisoformat.
+        # Other out-of-range dates and times are rejected by fromisoformat.
+        # Hour 24 is checked above because Python 3.14+ accepts it as 00:00 of the next day.
         return datetime.fromisoformat(text)
 
     @staticmethod

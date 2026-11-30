@@ -415,7 +415,20 @@ class DeltaTraceDatabase(CloneableFile):
                     q = q.clone()
                     q.add_data = items
                 is_exist_col = q.target in self._collections
-                col = self.collection(q.target)
+                # 追加系のクエリだけがコレクションを新規作成する。
+                # それ以外では、存在しなければ登録しない空のコレクションで処理する。
+                can_create = q.type in (
+                    EnumQueryType.add,
+                    EnumQueryType.addCsv,
+                    EnumQueryType.clearAdd,
+                    EnumQueryType.clearAddCsv,
+                )
+                if can_create:
+                    col = self.collection(q.target)
+                else:
+                    col = self._collections.get(q.target)
+                    if col is None:
+                        col = Collection()
                 match q.type:
                     case EnumQueryType.add:
                         r = col.add_all(q)
