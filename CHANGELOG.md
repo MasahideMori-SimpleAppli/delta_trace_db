@@ -1,3 +1,11 @@
+## 0.6.0 (2026-12-01)
+
+* Only `add`, `addCsv`, `clearAdd` and `clearAddCsv` queries create a missing collection.
+  Other queries (e.g. `search`, `count`, `delete`, `clear` and `merge`) no longer create an empty
+  collection, and return the same result as for an empty collection.
+  Calling `collection()` directly or adding a listener with `addListener` still creates a missing collection.
+* Improved the documentation on date-time comparisons.
+
 ## 0.5.0 (2026-11-20)
 
 * Updated `simple_portable_numeric` to 0.1.0.

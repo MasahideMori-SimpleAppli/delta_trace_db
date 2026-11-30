@@ -344,7 +344,16 @@ class DeltaTraceDatabase extends CloneableFile {
         }
       }
       final bool isExistCol = _collections.containsKey(q.target);
-      Collection col = collection(q.target);
+      // 追加系のクエリだけがコレクションを新規作成する。
+      // それ以外では、存在しなければ登録しない空のコレクションで処理する。
+      final bool canCreate =
+          q.type == EnumQueryType.add ||
+          q.type == EnumQueryType.addCsv ||
+          q.type == EnumQueryType.clearAdd ||
+          q.type == EnumQueryType.clearAddCsv;
+      Collection col = canCreate
+          ? collection(q.target)
+          : (findCollection(q.target) ?? Collection());
       QueryResult<T>? r;
       switch (q.type) {
         case EnumQueryType.add:
