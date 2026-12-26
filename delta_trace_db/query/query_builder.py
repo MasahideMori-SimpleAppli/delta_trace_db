@@ -37,7 +37,11 @@ class QueryBuilder:
                  cause: Optional[Cause] = None,
                  csv_text: Optional[str] = None,
                  joins: Optional[List[AggregateJoin]] = None,
-                 group_by: Optional[List[AggregateGroupKey]] = None):
+                 group_by: Optional[List[AggregateGroupKey]] = None,
+                 copy_to: Optional[str] = None,
+                 mask_fields: Optional[List[str]] = None,
+                 mask_value: Any = None,
+                 add_missing_fields: bool = True):
         """
         (en) A builder class for easily constructing queries.
         In addition to constructors for creating each query,
@@ -72,6 +76,10 @@ class QueryBuilder:
         self.csv_text = csv_text
         self.joins = joins
         self.group_by = group_by
+        self.copy_to = copy_to
+        self.mask_fields = mask_fields
+        self.mask_value = mask_value
+        self.add_missing_fields = add_missing_fields
 
     @classmethod
     def add(cls, target: str,
@@ -945,6 +953,144 @@ class QueryBuilder:
             cause=cause,
         )
 
+    @classmethod
+    def copy_collection(cls, target: str,
+                        copy_to: str,
+                        must_affect_at_least_one: bool = True,
+                        cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Copies the specified collection under a new name.
+        All items are deep copied and the current serial number is inherited.
+        Listeners are not copied.
+        The query fails if the target does not exist or if a collection named
+        copy_to already exists.
+        This query cannot be included as part of a transaction query.
+        The executing user needs the search or searchOne permission on the
+        target, and the copyCollection permission on copy_to.
+
+        (ja) 指定されたコレクションを別名で複製します。
+        全ての要素がディープコピーされ、現在のシリアルナンバーも引き継がれます。
+        リスナーは複製されません。
+        複製元が存在しない場合や、copy_to のコレクションが既に存在する場合は失敗します。
+        このクエリはトランザクションクエリの一部として含めることはできません。
+        実行には、target の search または searchOne の権限と、
+        copy_to の copyCollection の権限が必要です。
+
+        Parameters
+        ----------
+        target: str
+            The name of the collection to copy.
+        copy_to: str
+            The name of the new collection.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as
+            failed if it affects 0 objects.
+            If the operation is treated as a failure, the isSuccess flag of the
+            returned QueryResult will be set to false.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+            Useful in high-security environments or for autonomous AI programs
+            to record the reason or initiator of a query.
+        """
+        return cls(target=target, type_=EnumQueryType.copyCollection,
+                   copy_to=copy_to,
+                   must_affect_at_least_one=must_affect_at_least_one,
+                   cause=cause)
+
+    @classmethod
+    def mask(cls, target: str,
+             mask_fields: List[str],
+             mask_value: Any,
+             add_missing_fields: bool = True,
+             return_data: bool = False,
+             must_affect_at_least_one: bool = True,
+             cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Overwrites the specified fields of all items with a single value,
+        e.g. to hide personal information.
+        The original values cannot be restored,
+        so copy the collection first if they are still needed.
+        The query fails without changing anything if a specified field does not
+        exist in any item. If both a field and its nested field are specified,
+        the whole field is masked.
+        If the parent of a nested field is not a dict (e.g. address is a string
+        for address.city), the parent is replaced with a dict that contains only
+        the masked field, because it may contain the information to hide.
+        The inside of a list is not searched; specify the list itself.
+
+        (ja) 全ての要素の指定フィールドを、1つの値で上書きします。
+        個人情報を隠す場合などに使用します。
+        元の値は復元できないため、必要な場合は先にコレクションを複製してください。
+        どの要素にも存在しないフィールドが指定された場合は、何も変更せずに失敗します。
+        フィールドとその内側のフィールドが両方指定された場合は、外側の全体をマスクします。
+        ネストしたフィールドの親が辞書ではない場合（address.city に対して address が
+        文字列の場合など）は、隠すべき情報が含まれている可能性があるため、
+        親をマスク済みのフィールドのみを持つ辞書に置き換えます。
+        リストの内側は探索されないため、リスト自体を指定してください。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        mask_fields: List[str]
+            The fields to mask.
+            Nested fields can be specified with "." (e.g. address.city).
+        mask_value: Any
+            The value written to the fields. Any JSON serializable value.
+        add_missing_fields: bool
+            If true, the fields are also added to the items that do not have them,
+            and the masked fields are moved to the end of every item,
+            so that neither the keys nor their order reveal which items had a value.
+            If false, items without the field are left unchanged.
+            A nested field whose parent is None is treated as missing.
+        return_data: bool
+            If true, return the changed objs.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as
+            failed if it affects 0 objects.
+            If the operation is treated as a failure, the isSuccess flag of the
+            returned QueryResult will be set to false.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+            Useful in high-security environments or for autonomous AI programs
+            to record the reason or initiator of a query.
+        """
+        return cls(target=target, type_=EnumQueryType.mask,
+                   mask_fields=mask_fields,
+                   mask_value=mask_value,
+                   add_missing_fields=add_missing_fields,
+                   return_data=return_data,
+                   must_affect_at_least_one=must_affect_at_least_one,
+                   cause=cause)
+
+    @classmethod
+    def get_keys(cls, target: str, cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Gets the names of all fields used in the specified collection.
+        All items are scanned, so fields that only some items have are included.
+        QueryResult.result contains one dict, {"keys": [...]}, whose list is in
+        the order in which the fields first appear.
+        Nested fields are also included, joined with "." (e.g. address, address.city).
+        The inside of a list is not searched.
+
+        (ja) 指定されたコレクションで使われている全てのフィールドの名前を取得します。
+        全ての要素を走査するため、一部の要素だけが持つフィールドも含まれます。
+        QueryResult.result には {"keys": [...]} という1つの辞書が入り、
+        リストはフィールドが最初に現れた順になります。
+        ネストしたフィールドも "." で連結して含まれます（例: address, address.city）。
+        リストの内側は探索されません。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+            Useful in high-security environments or for autonomous AI programs
+            to record the reason or initiator of a query.
+        """
+        return cls(target=target, type_=EnumQueryType.getKeys, cause=cause)
+
     def set_offset(self, new_offset: Optional[int]) -> "QueryBuilder":
         """
         (en) This method can be used if you want to change only the search position.
@@ -1051,5 +1197,9 @@ class QueryBuilder:
             cause=self.cause,
             csv_text=self.csv_text,
             joins=self.joins,
-            group_by=self.group_by
+            group_by=self.group_by,
+            copy_to=self.copy_to,
+            mask_fields=self.mask_fields,
+            mask_value=self.mask_value,
+            add_missing_fields=self.add_missing_fields
         )

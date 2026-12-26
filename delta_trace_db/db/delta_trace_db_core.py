@@ -6,6 +6,7 @@ from file_state_manager.cloneable_file import CloneableFile
 
 from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.db.delta_trace_db_collection import Collection
+from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.dsl.util_dsl_evaluator import UtilDslEvaluator
 from delta_trace_db.query.cause.permission import Permission
 from delta_trace_db.query.enum_query_type import EnumQueryType
@@ -480,6 +481,12 @@ class DeltaTraceDatabase(CloneableFile):
                         self.remove_collection(name=q.target)
                     case EnumQueryType.merge:
                         r = self._execute_merge_query(q=q)
+                    case EnumQueryType.copyCollection:
+                        r = self._execute_copy_collection_query(q=q)
+                    case EnumQueryType.mask:
+                        r = col.mask(q)
+                    case EnumQueryType.getKeys:
+                        r = col.get_keys(q)
                     case EnumQueryType.aggregate:
                         r = col.aggregate(q, join_sources={
                             j.collection: self._collections[j.collection].raw
@@ -503,9 +510,14 @@ class DeltaTraceDatabase(CloneableFile):
                         EnumQueryType.removeCollection,
                         EnumQueryType.merge,
                         EnumQueryType.addCsv,
-                        EnumQueryType.clearAddCsv
+                        EnumQueryType.clearAddCsv,
+                        EnumQueryType.copyCollection,
+                        EnumQueryType.mask
                 ):
                     if q.must_affect_at_least_one and r.update_count == 0 and r.is_success:
+                        if q.type == EnumQueryType.merge:
+                            # 失敗として扱うため、作成した空の出力コレクションを残さない。
+                            self.remove_collection(q.merge_query_params.output)
                         return QueryResult(
                             is_success=False,
                             target=q.target,
@@ -554,15 +566,15 @@ class DeltaTraceDatabase(CloneableFile):
         During a transaction, after all operations are completed successfully,
         if there is a listener callback for each collection, it will be invoked.
         If there is a failure, nothing will be done.
-        removeCollection and merge queries cannot be executed and will return an
-        error message if they are included in a transaction.
+        removeCollection, merge and copyCollection queries cannot be executed and
+        will return an error message if they are included in a transaction.
 
         (ja) トランザクションクエリを実行します。
         サーバーサイドでは、この呼び出しの前に正規の呼び出しであるかどうかの
         検証(JWTのチェックや呼び出し元ユーザーの権限のチェック)を行ってください。
         トランザクション時は、全ての処理が正常に完了後、各コレクションに
         リスナーのコールバックがあれば起動し、失敗の場合はなにもしません。
-        removeCollection及びmergeクエリは実行できず、
+        removeCollection、merge、copyCollectionクエリは実行できず、
         トランザクションに含まれる場合はエラーメッセージが返されます。
 
         Parameters
@@ -576,7 +588,7 @@ class DeltaTraceDatabase(CloneableFile):
         with self._lock:  # トランザクション全体で排他
             # 許可されていないクエリが混ざっていないか調査し、混ざっていたら失敗にする。
             for i in q.queries:
-                if i.type == EnumQueryType.removeCollection or i.type == EnumQueryType.merge:
+                if i.type in (EnumQueryType.removeCollection, EnumQueryType.merge, EnumQueryType.copyCollection):
                     return TransactionQueryResult(is_success=False, results=[],
                                                   error_message="The query contains a type that is not permitted to be executed within a transaction.")
             # トランザクション付き処理を開始。
@@ -647,6 +659,38 @@ class DeltaTraceDatabase(CloneableFile):
             is_success=False,
             results=[],
             error_message="Transaction failed",
+        )
+
+    def _execute_copy_collection_query(self, q: Query) -> QueryResult:
+        """
+        (en) Run copyCollection query.
+
+        (ja) コレクションの複製クエリを実行します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        source = self.find_collection(q.target)
+        error_message = None
+        if not isinstance(q.copy_to, str):
+            error_message = "Argument error"
+        elif source is None:
+            error_message = "The target collection does not exist."
+        elif self.find_collection(q.copy_to) is not None:
+            error_message = "The copyTo collection already exists."
+        else:
+            self._collections[q.copy_to] = source.clone()
+        return QueryResult(
+            is_success=error_message is None,
+            target=q.target,
+            type_=q.type,
+            result=[],
+            db_length=source.length if source is not None else 0,
+            update_count=1 if error_message is None else 0,
+            hit_count=0,
+            error_message=error_message,
         )
 
     def _execute_merge_query(self, q: Query) -> QueryResult:
@@ -760,8 +804,9 @@ class DeltaTraceDatabase(CloneableFile):
             # 新しいコレクションとして追加
             if mqp.serial_base is not None:
                 # シリアルナンバーを引き継ぐ
+                # コピーにより、保存できなくなる深さの値をここで例外にする。
                 self._collections[mqp.output] = Collection.from_data(
-                    new_data,
+                    UtilCopy.jsonable_deep_copy(new_data),
                     self.find_collection(mqp.serial_base).get_serial_num(),
                 )
             else:

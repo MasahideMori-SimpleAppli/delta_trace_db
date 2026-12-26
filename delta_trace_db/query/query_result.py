@@ -59,7 +59,11 @@ class QueryResult(QueryExecutionResult):
 
             - For "delete": The list contains deleted objects.
 
-            Note: For add/update/delete, the list is only populated if the
+            - For "mask": The list contains masked objects.
+
+            - For "getKeys": The list contains one dict, {"keys": [field names]}.
+
+            Note: For add/update/delete/mask, the list is only populated if the
             query option [return_data] is set to true.
 
         db_length: int
@@ -72,6 +76,7 @@ class QueryResult(QueryExecutionResult):
             When issuing a removeCollection query,
             if the target collection already exists, the result will be 1.
             if a non-existent collection is specified the result will be 0.
+            When issuing a copyCollection query, the result will be 1 if copied.
         hit_count: int
             The total number of items searched.
         error_message: Optional[str]

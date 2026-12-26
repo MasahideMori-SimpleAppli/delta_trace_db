@@ -1,3 +1,21 @@
+## 0.8.0 (2026-12-26)
+
+* Added the `copyCollection` query type (`QueryBuilder.copy_collection`), which copies a collection under a new name
+  (`copy_to`), including its serial number. It fails if the new name is already used, and cannot be used in a transaction.
+  It requires the search or searchOne permission on the target and the copyCollection permission on the new collection.
+* Added the `mask` query type (`QueryBuilder.mask`), which overwrites the specified fields (`mask_fields`) of all
+  items with one value, e.g. to hide personal information. By default, the fields are also added to the items that do
+  not have them, so that the absence of a value is hidden too (`add_missing_fields`).
+* Added the `getKeys` query type (`QueryBuilder.get_keys`), which returns the names of all fields used in a
+  collection, including nested fields (e.g. `address.city`).
+* `Query`: added `copy_to`, `mask_fields`, `mask_value` and `add_missing_fields`, and updated the version to 10.
+  Queries made with earlier versions can still be read.
+  Queries that use the new types cannot be read by earlier versions, so update the server first.
+* Fixed the `merge` query leaving an empty output collection when it failed because the base collection was empty.
+* Fixed `update`, `updateOne`, `conformToTemplate` and `merge` (with `serial_base`): a value close to the nesting limit (100 levels)
+  could be written although the database could not be saved afterwards. Such a value is now rejected without changing anything.
+* Added the documentation of the new queries to the documentation site and the Agent Skills.
+
 ## 0.7.0 (2026-12-01)
 
 * Added `UtilCsv.from_items`, which converts items to CSV text (the reverse of `UtilCsv.to_items`).

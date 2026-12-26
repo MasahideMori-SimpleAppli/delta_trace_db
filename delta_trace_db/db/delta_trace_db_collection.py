@@ -3,9 +3,11 @@ import functools
 from typing import Any, Callable, Dict, List, Set, Optional, override
 from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_mask import UtilMask
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
+from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.aggregate.util_group import UtilGroup
 from delta_trace_db.query.aggregate.util_join import UtilJoin
 import logging
@@ -304,7 +306,7 @@ class Collection(CloneableFile):
             r = []
             for item in self._data:
                 if self._evaluate(item, q.query_node):
-                    item.update(UtilCopy.jsonable_deep_copy(q.override_data))
+                    item.update(UtilCopy.jsonable_deep_copy(q.override_data, depth=1))
                     r.append(item)
                     if is_single_target:
                         break
@@ -317,7 +319,7 @@ class Collection(CloneableFile):
             count = 0
             for item in self._data:
                 if self._evaluate(item, q.query_node):
-                    item.update(UtilCopy.jsonable_deep_copy(q.override_data))
+                    item.update(UtilCopy.jsonable_deep_copy(q.override_data, depth=1))
                     count += 1
                     if is_single_target:
                         break
@@ -581,11 +583,13 @@ class Collection(CloneableFile):
         q: Query
             The query.
         """
+        # 不正な値や、書き込むとDBを保存できなくなる深さの値は、変更前に例外にする。
+        template = UtilCopy.jsonable_deep_copy(q.template, depth=1)
         for item in self._data:
-            keys_to_remove = [k for k in item.keys() if k not in q.template]
+            keys_to_remove = [k for k in item.keys() if k not in template]
             for k in keys_to_remove:
                 item.pop(k)
-            for k, v in q.template.items():
+            for k, v in template.items():
                 if k not in item:
                     item[k] = UtilCopy.jsonable_deep_copy(v)
         self.notify_listeners()
@@ -622,6 +626,47 @@ class Collection(CloneableFile):
         self.notify_listeners()
         return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), update_count,
                            update_count)
+
+    def mask(self, q: Query) -> QueryResult:
+        """
+        (en) Overwrites the specified fields of all items with the mask value.
+        The operation will fail without changing anything if a specified field
+        does not exist in any item.
+
+        (ja) 全ての要素の指定フィールドを、マスク値で上書きします。
+        どの要素にも存在しないフィールドが指定された場合は、何も変更せずに失敗します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        if not isinstance(q.mask_fields, list):
+            raise ValueError("maskFields must be a list")
+        if self._data:
+            for field in q.mask_fields:
+                if not any(UtilField.has_field(item, field) for item in self._data):
+                    return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0,
+                                       f'The field specified in maskFields does not exist in any item: {field}')
+        r = UtilMask.mask_items(self._data, q.mask_fields, q.mask_value, q.add_missing_fields)
+        if r:
+            self.notify_listeners()
+        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r) if q.return_data else [],
+                           len(self._data), len(r), len(r))
+
+    def get_keys(self, q: Query) -> QueryResult:
+        """
+        (en) Gets the names of all fields used in the items, including nested fields.
+
+        (ja) 要素で使われている全てのフィールドの名前を、ネストしたものも含めて取得します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        return QueryResult(True, q.target, q.type, [{"keys": UtilField.collect_keys(self._data)}],
+                           len(self._data), 0, len(self._data))
 
     def aggregate(self, q: Query, join_sources: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> QueryResult:
         """

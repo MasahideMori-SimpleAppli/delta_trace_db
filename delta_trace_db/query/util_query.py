@@ -48,10 +48,14 @@ class UtilQuery:
         returns true if there are no problems.
         For an aggregate query with joins, the search or searchOne permission on
         each joined collection is also required.
+        A copyCollection query requires the search or searchOne permission on
+        the target, and the copyCollection permission on the new collection.
 
         (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
         結合を含む aggregate クエリでは、結合する各コレクションの search または
         searchOne の権限も必要です。
+        copyCollection クエリでは、複製元の search または searchOne の権限と、
+        複製先の copyCollection の権限が必要です。
 
         Parameters
         ----------
@@ -81,7 +85,13 @@ class UtilQuery:
             if mqp.serial_base is not None and not UtilQuery._can_read(mqp.serial_base, collection_permissions):
                 return False
             # output merge permission
-            return UtilQuery._can_merge(mqp.output, collection_permissions)
+            return UtilQuery._is_allowed(mqp.output, EnumQueryType.merge, collection_permissions)
+        # copyCollection は複製元の読み取り権限と、複製先の権限が必要。
+        if q.type == EnumQueryType.copyCollection:
+            if q.copy_to is None:
+                raise ValueError("The copyCollection query must have copy_to.")
+            return (UtilQuery._can_read(q.target, collection_permissions)
+                    and UtilQuery._is_allowed(q.copy_to, EnumQueryType.copyCollection, collection_permissions))
         # non-merge query
         if q.target not in collection_permissions:
             return False
@@ -102,8 +112,8 @@ class UtilQuery:
         return EnumQueryType.search in p.allows or EnumQueryType.searchOne in p.allows
 
     @staticmethod
-    def _can_merge(collection: str, perms: Dict[str, Permission]) -> bool:
+    def _is_allowed(collection: str, type_: EnumQueryType, perms: Dict[str, Permission]) -> bool:
         p = perms.get(collection)
         if p is None:
             return False
-        return EnumQueryType.merge in p.allows
+        return type_ in p.allows

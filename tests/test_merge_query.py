@@ -359,3 +359,20 @@ def test_merge_query_nested_key():
 
     # 元データが破壊されていない
     assert "groupId" in base_collection[0]
+
+
+def test_merge_empty_base():
+    """空の base で失敗した場合は出力コレクションを残さず、許可した場合は空で作成する。"""
+    db = DeltaTraceDatabase()
+    db.collection("base")
+
+    def merge(must_affect):
+        return db.execute_query(RawQueryBuilder.merge(
+            merge_query_params=MergeQueryParams(base="base", source=[], relation_key="id", source_keys=[],
+                                                output="out", dsl_tmp={"id": "base.id"}),
+            must_affect_at_least_one=must_affect).build())
+
+    assert merge(True).is_success is False
+    assert db.find_collection("out") is None
+    assert merge(False).is_success is True
+    assert db.find_collection("out").length == 0

@@ -39,6 +39,10 @@ class RawQueryBuilder(QueryBuilder):
             csv_text: Optional[str] = None,
             joins: Optional[List[AggregateJoin]] = None,
             group_by: Optional[List[AggregateGroupKey]] = None,
+            copy_to: Optional[str] = None,
+            mask_fields: Optional[List[str]] = None,
+            mask_value: Any = None,
+            add_missing_fields: bool = True,
     ):
         super().__init__(
             target=target,
@@ -61,7 +65,11 @@ class RawQueryBuilder(QueryBuilder):
             cause=cause,
             csv_text=csv_text,
             joins=joins,
-            group_by=group_by
+            group_by=group_by,
+            copy_to=copy_to,
+            mask_fields=mask_fields,
+            mask_value=mask_value,
+            add_missing_fields=add_missing_fields,
         )
         self.raw_add_data = raw_add_data
         self.template = template
@@ -419,6 +427,36 @@ class RawQueryBuilder(QueryBuilder):
             cause=cause,
         )
 
+    @classmethod
+    def copy_collection(cls, target: str,
+                        copy_to: str,
+                        must_affect_at_least_one: bool = True,
+                        cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.copyCollection,
+                   copy_to=copy_to,
+                   must_affect_at_least_one=must_affect_at_least_one,
+                   cause=cause)
+
+    @classmethod
+    def mask(cls, target: str,
+             mask_fields: List[str],
+             mask_value: Any,
+             add_missing_fields: bool = True,
+             return_data: bool = False,
+             must_affect_at_least_one: bool = True,
+             cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.mask,
+                   mask_fields=mask_fields,
+                   mask_value=mask_value,
+                   add_missing_fields=add_missing_fields,
+                   return_data=return_data,
+                   must_affect_at_least_one=must_affect_at_least_one,
+                   cause=cause)
+
+    @classmethod
+    def get_keys(cls, target: str, cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.getKeys, cause=cause)
+
     @override
     def set_offset(self, new_offset: Optional[int]) -> "RawQueryBuilder":
         self.offset = new_offset
@@ -464,5 +502,9 @@ class RawQueryBuilder(QueryBuilder):
             cause=self.cause,
             csv_text=self.csv_text,
             joins=self.joins,
-            group_by=self.group_by
+            group_by=self.group_by,
+            copy_to=self.copy_to,
+            mask_fields=self.mask_fields,
+            mask_value=self.mask_value,
+            add_missing_fields=self.add_missing_fields
         )

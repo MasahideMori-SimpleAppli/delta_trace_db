@@ -25,3 +25,6 @@ class EnumQueryType(Enum):
     aggregate = "aggregate"  # read only, calculates aggregations.
     addCsv = "addCsv"  # add items converted from CSV text.
     clearAddCsv = "clearAddCsv"  # clear then add items converted from CSV text.
+    copyCollection = "copyCollection"  # copy a collection under a new name. Not allowed in a transaction.
+    mask = "mask"  # overwrite the values of the specified fields in all items.
+    getKeys = "getKeys"  # read only, get the field names used in all items.

@@ -14,7 +14,7 @@ from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
 class Query(CloneableFile):
     className: str = "Query"
-    version: str = "9"
+    version: str = "10"
 
     def __init__(self, target: str, type_: EnumQueryType, add_data: Optional[List[Dict[str, Any]]] = None,
                  override_data: Optional[Dict[str, Any]] = None, template: Optional[Dict[str, Any]] = None,
@@ -26,7 +26,9 @@ class Query(CloneableFile):
                  merge_query_params: Optional[MergeQueryParams] = None,
                  aggregations: Optional[List[Aggregation]] = None, cause: Optional[Cause] = None,
                  csv_text: Optional[str] = None, joins: Optional[List[AggregateJoin]] = None,
-                 group_by: Optional[List[AggregateGroupKey]] = None):
+                 group_by: Optional[List[AggregateGroupKey]] = None, copy_to: Optional[str] = None,
+                 mask_fields: Optional[List[str]] = None, mask_value: Any = None,
+                 add_missing_fields: bool = True):
         """
         (en) This is a query class for DB operations. It is usually built using
         QueryBuilder or RawQueryBuilder.
@@ -142,6 +144,17 @@ class Query(CloneableFile):
         group_by: Optional[List[AggregateGroupKey]]
             Use aggregate type only. The keys used to group the items.
             If set, the result contains one dict per group, which can be sorted with sort_obj.
+        copy_to: Optional[str]
+            Use copyCollection type only.
+            The name of the new collection. It must not exist yet.
+        mask_fields: Optional[List[str]]
+            Use mask type only. The fields to mask.
+            Nested fields can be specified with "." (e.g. address.city).
+        mask_value: Any
+            Use mask type only. The value written to the masked fields.
+        add_missing_fields: bool
+            Use mask type only. If true, the masked fields are also added to the
+            items that do not have them, so that their absence is hidden.
         """
         super().__init__()
         self.target = target
@@ -167,6 +180,10 @@ class Query(CloneableFile):
         self.csv_text = csv_text
         self.joins = joins
         self.group_by = group_by
+        self.copy_to = copy_to
+        self.mask_fields = mask_fields
+        self.mask_value = mask_value
+        self.add_missing_fields = add_missing_fields
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Query":
@@ -207,6 +224,10 @@ class Query(CloneableFile):
             group_by=[AggregateGroupKey.from_dict(e) for e in src["groupBy"]]
             if src.get("groupBy") is not None
             else None,
+            copy_to=src.get("copyTo"),
+            mask_fields=src.get("maskFields"),
+            mask_value=src.get("maskValue"),
+            add_missing_fields=src.get("addMissingFields") is not False,
         )
 
     @override
@@ -248,6 +269,10 @@ class Query(CloneableFile):
             ),
             "joins": [e.to_dict() for e in self.joins] if self.joins is not None else None,
             "groupBy": [e.to_dict() for e in self.group_by] if self.group_by is not None else None,
+            "copyTo": self.copy_to,
+            "maskFields": list(self.mask_fields) if self.mask_fields is not None else None,
+            "maskValue": UtilCopy.jsonable_deep_copy(self.mask_value),
+            "addMissingFields": self.add_missing_fields,
             "cause": self.cause.to_dict() if self.cause else None,
         }
 
