@@ -817,6 +817,8 @@ class QueryBuilder:
             be specified. This does not guarantee uniqueness, because other queries can still create
             duplicates. If permissions are used, the search or searchOne permission on the target is
             also required.
+            An empty cell is an empty string, not None, so empty cells are equal to each other.
+            All values are strings, so they are never equal to existing numbers.
         """
         return cls(target, EnumQueryType.addCsv,
                    csv_text=csv_text,
