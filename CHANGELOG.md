@@ -1,3 +1,7 @@
+## 0.8.1 (2026-12-26)
+
+* Fixed `MergeQueryParams.fromDict` throwing an error when a `merge` query was restored from JSON text.
+
 ## 0.8.0 (2026-12-26)
 
 * Added the `copyCollection` query type (`QueryBuilder.copyCollection`), which copies a collection under a new name

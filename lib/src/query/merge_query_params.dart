@@ -65,9 +65,9 @@ class MergeQueryParams extends CloneableFile {
   factory MergeQueryParams.fromDict(Map<String, dynamic> src) {
     return MergeQueryParams(
       base: src["base"],
-      source: src["source"],
+      source: List<String>.from(src["source"]),
       relationKey: src["relationKey"],
-      sourceKeys: src["sourceKeys"],
+      sourceKeys: List<String>.from(src["sourceKeys"]),
       output: src["output"],
       dslTmp: src["dslTmp"],
       serialBase: src["serialBase"],
