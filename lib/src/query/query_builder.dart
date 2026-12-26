@@ -553,6 +553,9 @@ class QueryBuilder {
   /// key cannot be specified. This does not guarantee uniqueness, because
   /// other queries can still create duplicates. If permissions are used, the
   /// search or searchOne permission on the target is also required.
+  /// An empty cell is an empty string, not null, so empty cells are equal to
+  /// each other. All values are strings, so they are never equal to existing
+  /// numbers.
   /// * [cause] : Optional metadata for auditing or logging.
   /// Useful in high-security environments or for autonomous AI programs
   /// to record the reason or initiator of a query.
