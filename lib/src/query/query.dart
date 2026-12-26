@@ -14,7 +14,7 @@ import 'package:delta_trace_db/delta_trace_db.dart';
 /// そのログは完全なDB操作の履歴になります。
 class Query extends CloneableFile {
   static const String className = "Query";
-  static const String version = "10";
+  static const String version = "11";
 
   String target;
   EnumQueryType type;
@@ -42,6 +42,7 @@ class Query extends CloneableFile {
   List<String>? maskFields;
   dynamic maskValue;
   bool addMissingFields;
+  List<String>? skipDuplicateKeys;
   Cause? cause;
 
   /// (en) This is a query class for DB operations. It is usually built using
@@ -121,6 +122,8 @@ class Query extends CloneableFile {
   /// keys, not nested fields.
   /// * [resetSerial] : If true, resets the managed serial number to 0 on
   /// a clear, clearAdd or clearAddCsv query.
+  /// It is not reset if the query fails because 0 objects are affected
+  /// (see [mustAffectAtLeastOne]).
   /// * [mergeQueryParams] : Dedicated parameters when issuing a merge query.
   /// * [aggregations] : Use aggregate type only. The aggregation definitions.
   /// * [joins] : Use aggregate type only. The items of other collections
@@ -137,6 +140,14 @@ class Query extends CloneableFile {
   /// * [addMissingFields] : Use mask type only. If true, the masked fields are
   /// also added to the items that do not have them, so that their absence is
   /// hidden.
+  /// * [skipDuplicateKeys] : Use add and addCsv types only. If set, items
+  /// whose values of all these keys are equal to those of an existing item
+  /// (or of an earlier item to add) are not added. An item in which a key is
+  /// missing or null is always added. Nested fields can be specified with "."
+  /// (e.g. address.city). The serial key cannot be specified. This does not
+  /// guarantee uniqueness, because other queries can still create duplicates.
+  /// If permissions are used, the search or searchOne permission on the
+  /// target is also required.
   /// * [cause] : You can add further parameters such as why this query was
   /// made and who made it.
   /// This is useful if you have high security requirements or want to run the
@@ -170,6 +181,7 @@ class Query extends CloneableFile {
     this.maskFields,
     this.maskValue,
     this.addMissingFields = true,
+    this.skipDuplicateKeys,
     this.cause,
   });
 
@@ -231,6 +243,7 @@ class Query extends CloneableFile {
       maskFields: (src["maskFields"] as List?)?.cast<String>(),
       maskValue: src["maskValue"],
       addMissingFields: src["addMissingFields"] ?? true,
+      skipDuplicateKeys: (src["skipDuplicateKeys"] as List?)?.cast<String>(),
       cause: src["cause"] != null ? Cause.fromDict(src["cause"]) : null,
     );
   }
@@ -269,6 +282,9 @@ class Query extends CloneableFile {
       "maskFields": maskFields == null ? null : [...maskFields!],
       "maskValue": UtilCopy.jsonableDeepCopy(maskValue),
       "addMissingFields": addMissingFields,
+      "skipDuplicateKeys": skipDuplicateKeys == null
+          ? null
+          : [...skipDuplicateKeys!],
       "cause": cause?.toDict(),
     };
   }

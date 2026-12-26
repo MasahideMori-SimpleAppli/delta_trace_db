@@ -42,6 +42,7 @@ class QueryBuilder {
   List<String>? maskFields;
   dynamic maskValue;
   bool addMissingFields = true;
+  List<String>? skipDuplicateKeys;
   Cause? cause;
 
   /// (en) Adds an item to the specified collection.
@@ -67,6 +68,13 @@ class QueryBuilder {
   /// This value is unique per collection.
   /// Note that only variables directly under the class can be specified as
   /// keys, not nested fields.
+  /// * [skipDuplicateKeys] : If set, items whose values of all these keys are
+  /// equal to those of an existing item (or of an earlier item to add) are
+  /// not added. An item in which a key is missing or null is always added.
+  /// Nested fields can be specified with "." (e.g. address.city). The serial
+  /// key cannot be specified. This does not guarantee uniqueness, because
+  /// other queries can still create duplicates. If permissions are used, the
+  /// search or searchOne permission on the target is also required.
   /// * [cause] : Optional metadata for auditing or logging.
   /// Useful in high-security environments or for autonomous AI programs
   /// to record the reason or initiator of a query.
@@ -76,6 +84,7 @@ class QueryBuilder {
     this.returnData = false,
     this.mustAffectAtLeastOne = true,
     this.serialKey,
+    this.skipDuplicateKeys,
     this.cause,
   }) : type = EnumQueryType.add;
 
@@ -460,6 +469,8 @@ class QueryBuilder {
   /// returned QueryResult will be set to false.
   /// * [resetSerial] : If true, resets the managed serial number to 0 on
   /// a clear or clearAdd query.
+  /// It is not reset if the query fails because 0 objects are affected
+  /// (see [mustAffectAtLeastOne]).
   /// * [cause] : Optional metadata for auditing or logging.
   /// Useful in high-security environments or for autonomous AI programs
   /// to record the reason or initiator of a query.
@@ -492,6 +503,8 @@ class QueryBuilder {
   /// keys, not nested fields.
   /// * [resetSerial] : If true, resets the managed serial number to 0 on
   /// a clear or clearAdd query.
+  /// It is not reset if the query fails because 0 objects are affected
+  /// (see [mustAffectAtLeastOne]).
   /// * [cause] : Optional metadata for auditing or logging.
   /// Useful in high-security environments or for autonomous AI programs
   /// to record the reason or initiator of a query.
@@ -533,6 +546,13 @@ class QueryBuilder {
   /// number (integer value) to the specified key.
   /// This value is unique per collection.
   /// The key must be one of the CSV column names.
+  /// * [skipDuplicateKeys] : If set, items whose values of all these keys are
+  /// equal to those of an existing item (or of an earlier item to add) are
+  /// not added. An item in which a key is missing or null is always added.
+  /// Nested fields can be specified with "." (e.g. address.city). The serial
+  /// key cannot be specified. This does not guarantee uniqueness, because
+  /// other queries can still create duplicates. If permissions are used, the
+  /// search or searchOne permission on the target is also required.
   /// * [cause] : Optional metadata for auditing or logging.
   /// Useful in high-security environments or for autonomous AI programs
   /// to record the reason or initiator of a query.
@@ -542,6 +562,7 @@ class QueryBuilder {
     this.returnData = false,
     this.mustAffectAtLeastOne = true,
     this.serialKey,
+    this.skipDuplicateKeys,
     this.cause,
   }) : type = EnumQueryType.addCsv;
 
@@ -575,6 +596,8 @@ class QueryBuilder {
   /// This value is unique per collection.
   /// The key must be one of the CSV column names.
   /// * [resetSerial] : If true, resets the managed serial number to 0.
+  /// It is not reset if the query fails because 0 objects are affected
+  /// (see [mustAffectAtLeastOne]).
   /// * [cause] : Optional metadata for auditing or logging.
   /// Useful in high-security environments or for autonomous AI programs
   /// to record the reason or initiator of a query.
@@ -852,6 +875,7 @@ class QueryBuilder {
       maskFields: maskFields,
       maskValue: maskValue,
       addMissingFields: addMissingFields,
+      skipDuplicateKeys: skipDuplicateKeys,
       cause: cause,
     );
   }

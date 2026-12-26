@@ -1,4 +1,5 @@
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/query/util_compare.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 import 'package:delta_trace_db/src/query/util_date_time.dart';
 import 'package:delta_trace_db/src/query/util_portable_numeric.dart';
@@ -102,7 +103,7 @@ class FieldEquals extends QueryNode {
     try {
       switch (vType) {
         case EnumValueType.auto_:
-          return fValue == value;
+          return UtilCompare.equals(fValue, value);
         case EnumValueType.datetime_:
           final (d, v) = _dateTimes(fValue, value, naiveUtcOffsetMinutes);
           return d == v;
@@ -213,7 +214,7 @@ class FieldNotEquals extends QueryNode {
     try {
       switch (vType) {
         case EnumValueType.auto_:
-          return fValue != value;
+          return !UtilCompare.equals(fValue, value);
         case EnumValueType.datetime_:
           final (d, v) = _dateTimes(fValue, value, naiveUtcOffsetMinutes);
           return d != v;
@@ -351,6 +352,9 @@ class FieldGreaterThan extends QueryNode {
               ) >
               0;
         case EnumValueType.auto_:
+          if (fValue is String && value is String) {
+            return fValue.compareTo(value) > 0;
+          }
           return fValue > value;
         case EnumValueType.boolean_:
           return false;
@@ -467,6 +471,9 @@ class FieldLessThan extends QueryNode {
               ) <
               0;
         case EnumValueType.auto_:
+          if (fValue is String && value is String) {
+            return fValue.compareTo(value) < 0;
+          }
           return fValue < value;
         case EnumValueType.boolean_:
           return false;
@@ -583,6 +590,9 @@ class FieldGreaterThanOrEqual extends QueryNode {
               ) >=
               0;
         case EnumValueType.auto_:
+          if (fValue is String && value is String) {
+            return fValue.compareTo(value) >= 0;
+          }
           return fValue >= value;
         case EnumValueType.boolean_:
           return false;
@@ -699,6 +709,9 @@ class FieldLessThanOrEqual extends QueryNode {
               ) <=
               0;
         case EnumValueType.auto_:
+          if (fValue is String && value is String) {
+            return fValue.compareTo(value) <= 0;
+          }
           return fValue <= value;
         case EnumValueType.boolean_:
           return false;
@@ -788,7 +801,7 @@ class FieldContains extends QueryNode {
   @override
   bool evaluate(Map<String, dynamic> data) {
     final v = UtilField.getNestedFieldValue(data, field);
-    if (v is Iterable) return v.contains(value);
+    if (v is Iterable) return UtilCompare.contains(v, value);
     if (v is String && value is String) return v.contains(value);
     return false;
   }
@@ -828,7 +841,7 @@ class FieldIn extends QueryNode {
 
   @override
   bool evaluate(Map<String, dynamic> data) =>
-      values.contains(UtilField.getNestedFieldValue(data, field));
+      UtilCompare.contains(values, UtilField.getNestedFieldValue(data, field));
 
   @override
   Map<String, dynamic> toDict() => {
@@ -865,7 +878,7 @@ class FieldNotIn extends QueryNode {
 
   @override
   bool evaluate(Map<String, dynamic> data) =>
-      !values.contains(UtilField.getNestedFieldValue(data, field));
+      !UtilCompare.contains(values, UtilField.getNestedFieldValue(data, field));
 
   @override
   Map<String, dynamic> toDict() => {

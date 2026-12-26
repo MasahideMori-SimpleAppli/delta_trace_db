@@ -344,16 +344,14 @@ class DeltaTraceDatabase extends CloneableFile {
         }
       }
       final bool isExistCol = _collections.containsKey(q.target);
-      // 追加系のクエリだけがコレクションを新規作成する。
-      // それ以外では、存在しなければ登録しない空のコレクションで処理する。
+      // コレクションが存在しなければ、登録しない空のコレクションで処理する。
+      // 追加系のクエリだけが、成功した場合にそれを登録する。
       final bool canCreate =
           q.type == EnumQueryType.add ||
           q.type == EnumQueryType.addCsv ||
           q.type == EnumQueryType.clearAdd ||
           q.type == EnumQueryType.clearAddCsv;
-      Collection col = canCreate
-          ? collection(q.target)
-          : (findCollection(q.target) ?? Collection());
+      final Collection col = findCollection(q.target) ?? Collection();
       QueryResult<T>? r;
       switch (q.type) {
         case EnumQueryType.add:
@@ -463,6 +461,9 @@ class DeltaTraceDatabase extends CloneableFile {
             );
           } else {
             //　既に別のエラーが返されている場合などもこっちを通る。
+            if (canCreate && !isExistCol && r.isSuccess) {
+              _collections[q.target] = col;
+            }
             return r;
           }
         case EnumQueryType.search:

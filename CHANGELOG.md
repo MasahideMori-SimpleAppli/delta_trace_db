@@ -1,3 +1,24 @@
+## 0.9.0 (2026-12-27)
+
+The results of some conditions have changed so that the Dart and Python versions give the same results. The items that an
+`update` or `delete` query applies to can change too, so check your conditions before updating.
+
+* Added `skipDuplicateKeys` to `QueryBuilder.add` and `QueryBuilder.addCsv`. Items whose values of these keys are equal to those of an
+  existing item are not added. If permissions are used, the search or searchOne permission is also required.
+  `Query` was updated to version 11. Earlier versions ignore this argument and add the duplicates, so update the server first.
+* `add` and `addCsv` no longer notify the listeners if no items were added.
+* `auto_`: strings can now be compared with `FieldGreaterThan`, `FieldLessThan`, `FieldGreaterThanOrEqual` and
+  `FieldLessThanOrEqual`. Previously the result was always false.
+* `auto_`, `FieldContains`, `FieldIn` and `FieldNotIn`: lists and maps are now compared by their contents.
+  Previously they were never equal.
+* Sorting now keeps the order of items with equal values.
+* Fixed `update` and `delete` with `returnData` and `sortObj`: if the values could not be sorted (e.g. a mix of ints
+  and doubles with `auto_`), the query failed but the data had already been changed or deleted.
+* Fixed `add`, `addCsv`, `clearAdd` and `clearAddCsv` leaving an empty new collection when they failed.
+* Fixed `clear`, `clearAdd` and `clearAddCsv` with `resetSerial` resetting the serial number when they failed because 0 items
+  were affected. Set `mustAffectAtLeastOne` to false to reset the serial number of an empty collection.
+* Added these changes to the documentation site and the Agent Skills.
+
 ## 0.8.1 (2026-12-26)
 
 * Fixed `MergeQueryParams.fromDict` throwing an error when a `merge` query was restored from JSON text.

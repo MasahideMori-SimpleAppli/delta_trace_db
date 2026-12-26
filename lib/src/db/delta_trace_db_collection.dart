@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_duplicate.dart';
 import 'package:delta_trace_db/src/db/util_mask.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_group.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_join.dart';
@@ -213,14 +214,32 @@ class Collection extends CloneableFile {
   /// (en) Adds the data specified by the query.
   /// If the key specified by serialKey does not exist
   /// in the object being added, the operation will fail.
+  /// If skipDuplicateKeys is specified, duplicate items are not added.
   ///
   /// (ja) クエリで指定されたデータを追加します。
   /// serialKeyで指定したキーが追加するオブジェクトに存在しない場合、操作は失敗します。
+  /// skipDuplicateKeysを指定した場合、重複した要素は追加されません。
   ///
   /// * [q] : The query.
   QueryResult<T> addAll<T>(Query q) {
-    final addData = (UtilCopy.jsonableDeepCopy(q.addData!) as List)
-        .cast<Map<String, dynamic>>();
+    List<Map<String, dynamic>> addData =
+        (UtilCopy.jsonableDeepCopy(q.addData!) as List)
+            .cast<Map<String, dynamic>>();
+    final List<String>? skipKeys = q.skipDuplicateKeys;
+    if (skipKeys != null &&
+        (skipKeys.isEmpty || skipKeys.contains(q.serialKey))) {
+      return QueryResult<T>(
+        isSuccess: false,
+        target: q.target,
+        type: q.type,
+        result: [],
+        dbLength: _data.length,
+        updateCount: 0,
+        hitCount: 0,
+        errorMessage:
+            'skipDuplicateKeys must not be empty or contain the serialKey.',
+      );
+    }
     List<Map<String, dynamic>> addedItems = [];
     if (q.serialKey != null) {
       // 対象キーの存在チェック
@@ -238,6 +257,11 @@ class Collection extends CloneableFile {
           );
         }
       }
+    }
+    if (skipKeys != null) {
+      addData = UtilDuplicate.skipDuplicates(addData, _data, skipKeys);
+    }
+    if (q.serialKey != null) {
       for (Map<String, dynamic> i in addData) {
         final int serialNum = _serialNum;
         i[q.serialKey!] = serialNum;
@@ -253,7 +277,7 @@ class Collection extends CloneableFile {
         addedItems.addAll(addData);
       }
     }
-    notifyListeners();
+    if (addData.isNotEmpty) notifyListeners();
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
@@ -284,57 +308,43 @@ class Collection extends CloneableFile {
   /// * [q] : The query.
   /// * [isSingleTarget] : If true, the target is single object.
   QueryResult<T> update<T>(Query q, {required bool isSingleTarget}) {
-    if (q.returnData) {
-      List<Map<String, dynamic>> r = [];
-      for (int i = 0; i < _data.length; i++) {
-        if (_evaluate(_data[i], q.queryNode!)) {
-          _data[i].addAll(
-            UtilCopy.jsonableDeepCopy(q.overrideData!, depth: 1)
-                as Map<String, dynamic>,
-          );
-          r.add(_data[i]);
-          if (isSingleTarget) break;
-        }
+    final List<Map<String, dynamic>> targets = [];
+    for (final item in _data) {
+      if (_evaluate(item, q.queryNode!)) {
+        targets.add(item);
+        if (isSingleTarget) break;
       }
-      r = _applySort(q, r);
-      if (r.isNotEmpty) {
-        notifyListeners();
-      }
-      return QueryResult<T>(
-        isSuccess: true,
-        target: q.target,
-        type: q.type,
-        result: (UtilCopy.jsonableDeepCopy(r) as List)
-            .cast<Map<String, dynamic>>(),
-        dbLength: _data.length,
-        updateCount: r.length,
-        hitCount: r.length,
-      );
-    } else {
-      int count = 0;
-      for (int i = 0; i < _data.length; i++) {
-        if (_evaluate(_data[i], q.queryNode!)) {
-          _data[i].addAll(
-            UtilCopy.jsonableDeepCopy(q.overrideData!, depth: 1)
-                as Map<String, dynamic>,
-          );
-          count += 1;
-          if (isSingleTarget) break;
-        }
-      }
-      if (count > 0) {
-        notifyListeners();
-      }
-      return QueryResult<T>(
-        isSuccess: true,
-        target: q.target,
-        type: q.type,
-        result: [],
-        dbLength: _data.length,
-        updateCount: count,
-        hitCount: count,
-      );
     }
+    // 途中で失敗しても DB が変わらないように、変更の前に値と戻り値を用意する。
+    final List<Map<String, dynamic>> overrides = [
+      for (int i = 0; i < targets.length; i++)
+        UtilCopy.jsonableDeepCopy(q.overrideData!, depth: 1)
+            as Map<String, dynamic>,
+    ];
+    List<Map<String, dynamic>> result = [];
+    if (q.returnData) {
+      final updated = [
+        for (int i = 0; i < targets.length; i++)
+          <String, dynamic>{...targets[i], ...overrides[i]},
+      ];
+      result = (UtilCopy.jsonableDeepCopy(_applySort(q, updated)) as List)
+          .cast<Map<String, dynamic>>();
+    }
+    for (int i = 0; i < targets.length; i++) {
+      targets[i].addAll(overrides[i]);
+    }
+    if (targets.isNotEmpty) {
+      notifyListeners();
+    }
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: result,
+      dbLength: _data.length,
+      updateCount: targets.length,
+      hitCount: targets.length,
+    );
   }
 
   /// (en) Deletes all objects that match a query.
@@ -343,51 +353,30 @@ class Collection extends CloneableFile {
   ///
   /// * [q] : The query.
   QueryResult<T> delete<T>(Query q) {
-    if (q.returnData) {
-      List<Map<String, dynamic>> deletedItems = [];
-      _data.removeWhere((item) {
-        final shouldDelete = _evaluate(item, q.queryNode!);
-        if (shouldDelete) {
-          deletedItems.add(item);
-        }
-        return shouldDelete;
-      });
-      deletedItems = _applySort(q, deletedItems);
-      if (deletedItems.isNotEmpty) {
-        notifyListeners();
-      }
-      return QueryResult<T>(
-        isSuccess: true,
-        target: q.target,
-        type: q.type,
-        result: (UtilCopy.jsonableDeepCopy(deletedItems) as List)
-            .cast<Map<String, dynamic>>(),
-        dbLength: _data.length,
-        updateCount: deletedItems.length,
-        hitCount: deletedItems.length,
-      );
-    } else {
-      int count = 0;
-      _data.removeWhere((item) {
-        final shouldDelete = _evaluate(item, q.queryNode!);
-        if (shouldDelete) {
-          count++;
-        }
-        return shouldDelete;
-      });
-      if (count > 0) {
-        notifyListeners();
-      }
-      return QueryResult<T>(
-        isSuccess: true,
-        target: q.target,
-        type: q.type,
-        result: [],
-        dbLength: _data.length,
-        updateCount: count,
-        hitCount: count,
-      );
+    final List<Map<String, dynamic>> deletedItems = [];
+    final List<Map<String, dynamic>> rest = [];
+    for (final item in _data) {
+      (_evaluate(item, q.queryNode!) ? deletedItems : rest).add(item);
     }
+    // 途中で失敗しても DB が変わらないように、変更の前に戻り値を用意する。
+    final List<Map<String, dynamic>> result = q.returnData
+        ? (UtilCopy.jsonableDeepCopy(_applySort(q, deletedItems)) as List)
+              .cast<Map<String, dynamic>>()
+        : [];
+    if (deletedItems.isNotEmpty) {
+      _data.setAll(0, rest);
+      _data.length = rest.length;
+      notifyListeners();
+    }
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: result,
+      dbLength: _data.length,
+      updateCount: deletedItems.length,
+      hitCount: deletedItems.length,
+    );
   }
 
   /// (en) Removes only the first object that matches the query.
@@ -504,7 +493,8 @@ class Collection extends CloneableFile {
     List<Map<String, dynamic>> r = preR;
     if (q.sortObj != null) {
       final sorted = [...r];
-      sorted.sort(q.sortObj!.getComparator());
+      // List.sort は同じ値の順番を保たないため、安定ソートを使う。
+      mergeSort(sorted, compare: q.sortObj!.getComparator());
       r = sorted;
     }
     return r;
@@ -888,6 +878,18 @@ class Collection extends CloneableFile {
   /// * [q] : The query.
   QueryResult<T> clear<T>(Query q) {
     final int preLen = _data.length;
+    if (q.mustAffectAtLeastOne && preLen == 0) {
+      // 0件なら、連番も戻さず何も変更しない（呼び出し元で失敗として扱われる）。
+      return QueryResult<T>(
+        isSuccess: true,
+        target: q.target,
+        type: q.type,
+        result: [],
+        dbLength: 0,
+        updateCount: 0,
+        hitCount: 0,
+      );
+    }
     _data.clear();
     if (q.resetSerial) {
       _serialNum = 0;
@@ -937,6 +939,18 @@ class Collection extends CloneableFile {
       }
     }
     final int preLen = _data.length;
+    if (q.mustAffectAtLeastOne && preLen + addData.length == 0) {
+      // 0件なら、連番も戻さず何も変更しない（呼び出し元で失敗として扱われる）。
+      return QueryResult<T>(
+        isSuccess: true,
+        target: q.target,
+        type: q.type,
+        result: [],
+        dbLength: 0,
+        updateCount: 0,
+        hitCount: 0,
+      );
+    }
     _data.clear();
     if (q.resetSerial) {
       _serialNum = 0;
