@@ -144,9 +144,9 @@ class SingleSort(AbstractSort):
                         return False
                 return None
             case EnumValueType.string_:
-                return str(value)
+                return UtilValueParse.to_str(value)
             case EnumValueType.stringIgnoreCase_:
-                return str(value).lower()
+                return UtilValueParse.to_str(value).lower()
             case EnumValueType.decimal_ | EnumValueType.rational_:
                 # 変換できない値は None として扱い、末尾に並べます。
                 try:

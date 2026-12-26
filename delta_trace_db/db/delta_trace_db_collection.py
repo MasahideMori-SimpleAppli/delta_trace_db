@@ -3,10 +3,12 @@ import functools
 from typing import Any, Callable, Dict, List, Set, Optional, override
 from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_duplicate import UtilDuplicate
 from delta_trace_db.db.util_mask import UtilMask
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
+from delta_trace_db.query.util_compare import UtilCompare
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.aggregate.util_group import UtilGroup
 from delta_trace_db.query.aggregate.util_join import UtilJoin
@@ -237,9 +239,11 @@ class Collection(CloneableFile):
         """
         (en) Adds the data specified by the query.
         If the key specified by serialKey does not exist in the object being added, the operation will fail.
+        If skipDuplicateKeys is specified, duplicate items are not added.
 
         (ja) クエリで指定されたデータを追加します。
         serialKeyで指定したキーが追加するオブジェクトに存在しない場合、操作は失敗します。
+        skipDuplicateKeysを指定した場合、重複した要素は追加されません。
 
         Parameters
         ----------
@@ -248,6 +252,10 @@ class Collection(CloneableFile):
         """
         add_data = UtilCopy.jsonable_deep_copy(q.add_data)
         added_items = []
+        skip_keys = q.skip_duplicate_keys
+        if skip_keys is not None and (not skip_keys or q.serial_key in skip_keys):
+            return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0,
+                               'skipDuplicateKeys must not be empty or contain the serialKey.')
         if q.serial_key is not None:
             # 対象キーの存在チェック
             for item in add_data:
@@ -262,7 +270,9 @@ class Collection(CloneableFile):
                         hit_count=0,
                         error_message='The target serialKey does not exist',
                     )
-
+        if skip_keys is not None:
+            add_data = UtilDuplicate.skip_duplicates(add_data, self._data, skip_keys)
+        if q.serial_key is not None:
             for item in add_data:
                 serial_num = self._serial_num
                 item[q.serial_key] = serial_num
@@ -274,7 +284,8 @@ class Collection(CloneableFile):
             self._data.extend(add_data)
             if q.return_data:
                 added_items.extend(add_data)
-        self.notify_listeners()
+        if add_data:
+            self.notify_listeners()
         return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(added_items), len(self._data),
                            len(add_data), 0)
 
@@ -302,30 +313,24 @@ class Collection(CloneableFile):
         is_single_target: bool
             If true, the target is single object.
         """
+        targets = []
+        for item in self._data:
+            if self._evaluate(item, q.query_node):
+                targets.append(item)
+                if is_single_target:
+                    break
+        # 途中で失敗しても DB が変わらないように、変更の前に値と戻り値を用意する。
+        overrides = [UtilCopy.jsonable_deep_copy(q.override_data, depth=1) for _ in targets]
+        result = []
         if q.return_data:
-            r = []
-            for item in self._data:
-                if self._evaluate(item, q.query_node):
-                    item.update(UtilCopy.jsonable_deep_copy(q.override_data, depth=1))
-                    r.append(item)
-                    if is_single_target:
-                        break
-            r = self._apply_sort(q=q, pre_r=r)
-            if r:
-                # 要素が空ではないなら通知を発行。
-                self.notify_listeners()
-            return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), len(r), len(r))
-        else:
-            count = 0
-            for item in self._data:
-                if self._evaluate(item, q.query_node):
-                    item.update(UtilCopy.jsonable_deep_copy(q.override_data, depth=1))
-                    count += 1
-                    if is_single_target:
-                        break
-            if count > 0:
-                self.notify_listeners()
-            return QueryResult(True, q.target, q.type, [], len(self._data), count, count)
+            updated = [{**item, **override} for item, override in zip(targets, overrides)]
+            result = UtilCopy.jsonable_deep_copy(self._apply_sort(q=q, pre_r=updated))
+        for item, override in zip(targets, overrides):
+            item.update(override)
+        if targets:
+            # 要素が空ではないなら通知を発行。
+            self.notify_listeners()
+        return QueryResult(True, q.target, q.type, result, len(self._data), len(targets), len(targets))
 
     def delete(self, q: Query) -> QueryResult:
         """
@@ -338,21 +343,16 @@ class Collection(CloneableFile):
         q: Query
             The query.
         """
-        if q.return_data:
-            deleted_items = [item for item in self._data if self._evaluate(item, q.query_node)]
-            self._data = [item for item in self._data if not self._evaluate(item, q.query_node)]
-            deleted_items = self._apply_sort(q=q, pre_r=deleted_items)
-            if deleted_items:
-                self.notify_listeners()
-            return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(deleted_items), len(self._data),
-                               len(deleted_items),
-                               len(deleted_items))
-        else:
-            count = sum(1 for item in self._data if self._evaluate(item, q.query_node))
-            self._data = [item for item in self._data if not self._evaluate(item, q.query_node)]
-            if count > 0:
-                self.notify_listeners()
-            return QueryResult(True, q.target, q.type, [], len(self._data), count, count)
+        deleted_items = []
+        rest = []
+        for item in self._data:
+            (deleted_items if self._evaluate(item, q.query_node) else rest).append(item)
+        # 途中で失敗しても DB が変わらないように、変更の前に戻り値を用意する。
+        result = UtilCopy.jsonable_deep_copy(self._apply_sort(q=q, pre_r=deleted_items)) if q.return_data else []
+        self._data = rest
+        if deleted_items:
+            self.notify_listeners()
+        return QueryResult(True, q.target, q.type, result, len(self._data), len(deleted_items), len(deleted_items))
 
     def delete_one(self, q: Query) -> QueryResult:
         """
@@ -373,9 +373,9 @@ class Collection(CloneableFile):
                 break
         if deleted_items:
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(deleted_items), len(self._data),
-                           len(deleted_items),
-                           len(deleted_items))
+        return QueryResult(True, q.target, q.type,
+                           UtilCopy.jsonable_deep_copy(deleted_items) if q.return_data else [],
+                           len(self._data), len(deleted_items), len(deleted_items))
 
     def search(self, q: Query) -> QueryResult:
         """
@@ -467,21 +467,15 @@ class Collection(CloneableFile):
                 r = r[q.offset:]
         else:
             if q.start_after is not None:
-                try:
-                    index = r.index(q.start_after)
-                    if index + 1 < len(r):
-                        r = r[index + 1:]
-                    else:
-                        r = []
-                except ValueError:
-                    pass
+                for i, item in enumerate(r):
+                    if UtilCompare.equals(item, q.start_after):
+                        r = r[i + 1:]
+                        break
             elif q.end_before is not None:
-                try:
-                    index = r.index(q.end_before)
-                    if index != -1:
-                        r = r[:index]
-                except ValueError:
-                    pass
+                for i, item in enumerate(r):
+                    if UtilCompare.equals(item, q.end_before):
+                        r = r[:i]
+                        break
         return r
 
     def _apply_limit(self, q: Query, pre_r: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -732,6 +726,9 @@ class Collection(CloneableFile):
             The query.
         """
         pre_len = len(self._data)
+        if q.must_affect_at_least_one and pre_len == 0:
+            # 0件なら、連番も戻さず何も変更しない（呼び出し元で失敗として扱われる）。
+            return QueryResult(True, q.target, q.type, [], 0, 0, 0)
         self._data.clear()
         if q.reset_serial:
             self._serial_num = 0
@@ -774,6 +771,9 @@ class Collection(CloneableFile):
                         error_message='The target serialKey does not exist',
                     )
         pre_len = len(self._data)
+        if q.must_affect_at_least_one and pre_len + len(add_data) == 0:
+            # 0件なら、連番も戻さず何も変更しない（呼び出し元で失敗として扱われる）。
+            return QueryResult(True, q.target, q.type, [], 0, 0, 0)
         self._data.clear()
         if q.reset_serial:
             self._serial_num = 0

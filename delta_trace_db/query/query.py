@@ -14,7 +14,7 @@ from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
 class Query(CloneableFile):
     className: str = "Query"
-    version: str = "10"
+    version: str = "11"
 
     def __init__(self, target: str, type_: EnumQueryType, add_data: Optional[List[Dict[str, Any]]] = None,
                  override_data: Optional[Dict[str, Any]] = None, template: Optional[Dict[str, Any]] = None,
@@ -28,7 +28,7 @@ class Query(CloneableFile):
                  csv_text: Optional[str] = None, joins: Optional[List[AggregateJoin]] = None,
                  group_by: Optional[List[AggregateGroupKey]] = None, copy_to: Optional[str] = None,
                  mask_fields: Optional[List[str]] = None, mask_value: Any = None,
-                 add_missing_fields: bool = True):
+                 add_missing_fields: bool = True, skip_duplicate_keys: Optional[List[str]] = None):
         """
         (en) This is a query class for DB operations. It is usually built using
         QueryBuilder or RawQueryBuilder.
@@ -122,6 +122,8 @@ class Query(CloneableFile):
         reset_serial: bool
             If true, resets the managed serial number to 0 on
             a clear, clearAdd or clearAddCsv query.
+            It is not reset if the query fails because 0 objects are affected
+            (see must_affect_at_least_one).
         merge_query_params: Optional[MergeQueryParams]
             Dedicated parameters when issuing a merge query.
         aggregations: Optional[List[Aggregation]]
@@ -155,12 +157,20 @@ class Query(CloneableFile):
         add_missing_fields: bool
             Use mask type only. If true, the masked fields are also added to the
             items that do not have them, so that their absence is hidden.
+        skip_duplicate_keys: Optional[List[str]]
+            Use add and addCsv types only. If set, items whose values of all these keys are equal to
+            those of an existing item (or of an earlier item to add) are not added. An item in which a
+            key is missing or None is always added. Nested fields can be specified with "." (e.g.
+            address.city). The serial key cannot be specified. This does not guarantee uniqueness,
+            because other queries can still create duplicates. If permissions are used, the search or
+            searchOne permission on the target is also required.
 
         Raises
         ------
         ValueError
             Throws on ValueError if add_data is not a list of dicts, override_data or template is not a dict,
-            or target, rename_before or rename_after is not a string.
+            target, rename_before or rename_after is not a string,
+            or skip_duplicate_keys is not a list of strings.
         """
         super().__init__()
         # 型の違う値がDBに書き込まれないよう、ここで例外にする。
@@ -172,6 +182,9 @@ class Query(CloneableFile):
                                         ("rename_before", rename_before, str), ("rename_after", rename_after, str)):
             if value is not None and not isinstance(value, type_class):
                 raise ValueError(f"{name} must be a {type_class.__name__}.")
+        if skip_duplicate_keys is not None and not (
+                isinstance(skip_duplicate_keys, list) and all(isinstance(i, str) for i in skip_duplicate_keys)):
+            raise ValueError("skip_duplicate_keys must be a list of strs.")
         self.target = target
         self.type = type_
         self.add_data = add_data
@@ -199,6 +212,7 @@ class Query(CloneableFile):
         self.mask_fields = mask_fields
         self.mask_value = mask_value
         self.add_missing_fields = add_missing_fields
+        self.skip_duplicate_keys = skip_duplicate_keys
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Query":
@@ -243,6 +257,7 @@ class Query(CloneableFile):
             mask_fields=src.get("maskFields"),
             mask_value=src.get("maskValue"),
             add_missing_fields=src.get("addMissingFields") is not False,
+            skip_duplicate_keys=src.get("skipDuplicateKeys"),
         )
 
     @override
@@ -288,6 +303,7 @@ class Query(CloneableFile):
             "maskFields": list(self.mask_fields) if self.mask_fields is not None else None,
             "maskValue": UtilCopy.jsonable_deep_copy(self.mask_value),
             "addMissingFields": self.add_missing_fields,
+            "skipDuplicateKeys": list(self.skip_duplicate_keys) if self.skip_duplicate_keys is not None else None,
             "cause": self.cause.to_dict() if self.cause else None,
         }
 

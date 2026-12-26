@@ -416,20 +416,17 @@ class DeltaTraceDatabase(CloneableFile):
                     q = q.clone()
                     q.add_data = items
                 is_exist_col = q.target in self._collections
-                # 追加系のクエリだけがコレクションを新規作成する。
-                # それ以外では、存在しなければ登録しない空のコレクションで処理する。
+                # コレクションが存在しなければ、登録しない空のコレクションで処理する。
+                # 追加系のクエリだけが、成功した場合にそれを登録する。
                 can_create = q.type in (
                     EnumQueryType.add,
                     EnumQueryType.addCsv,
                     EnumQueryType.clearAdd,
                     EnumQueryType.clearAddCsv,
                 )
-                if can_create:
-                    col = self.collection(q.target)
-                else:
-                    col = self._collections.get(q.target)
-                    if col is None:
-                        col = Collection()
+                col = self._collections.get(q.target)
+                if col is None:
+                    col = Collection()
                 match q.type:
                     case EnumQueryType.add:
                         r = col.add_all(q)
@@ -528,6 +525,8 @@ class DeltaTraceDatabase(CloneableFile):
                             hit_count=r.hit_count,
                             error_message="No data matched the condition (mustAffectAtLeastOne=True)"
                         )
+                if can_create and not is_exist_col and r.is_success:
+                    self._collections[q.target] = col
                 return r
             except ValueError:
                 # ここでは安全なメッセージのみを外部に返す

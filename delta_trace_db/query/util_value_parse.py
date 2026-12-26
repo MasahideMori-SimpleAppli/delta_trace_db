@@ -132,6 +132,26 @@ class UtilValueParse:
         return UtilValueParse.parse_float(str(value))
 
     @staticmethod
+    def to_str(value: Any) -> str:
+        """
+        (en) Converts a value to a string, the same as value.toString() in the Dart version
+        for bool ("true" / "false") and None ("null").
+
+        (ja) 値を文字列に変換します。bool（"true" / "false"）と None（"null"）は、
+        Dart版の value.toString() と同じ表記になります。
+
+        Parameters
+        ----------
+        value: Any
+            The conversion target.
+        """
+        if value is None:
+            return "null"
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        return str(value)
+
+    @staticmethod
     def parse_bool(text: str) -> bool:
         """
         (en) Parses "true" or "false" (case-insensitive), the same as the Dart version.

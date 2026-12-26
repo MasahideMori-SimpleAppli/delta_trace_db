@@ -50,12 +50,15 @@ class UtilQuery:
         each joined collection is also required.
         A copyCollection query requires the search or searchOne permission on
         the target, and the copyCollection permission on the new collection.
+        If skip_duplicate_keys is specified, the search or searchOne permission on
+        the target is also required.
 
         (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
         結合を含む aggregate クエリでは、結合する各コレクションの search または
         searchOne の権限も必要です。
         copyCollection クエリでは、複製元の search または searchOne の権限と、
         複製先の copyCollection の権限が必要です。
+        skip_duplicate_keys を指定した場合は、対象の search または searchOne の権限も必要です。
 
         Parameters
         ----------
@@ -97,6 +100,9 @@ class UtilQuery:
             return False
         p: Permission = collection_permissions[q.target]
         if q.type not in p.allows:
+            return False
+        # 重複の有無から既存の値を推測できるため、読み取り権限が必要。
+        if q.skip_duplicate_keys is not None and not UtilQuery._can_read(q.target, collection_permissions):
             return False
         # aggregate の結合先は読み取り権限が必要。
         for j in q.joins or []:

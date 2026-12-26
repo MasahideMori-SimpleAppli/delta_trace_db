@@ -5,6 +5,7 @@ import re
 from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.query_node import QueryNode
+from delta_trace_db.query.util_compare import UtilCompare
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
 from delta_trace_db.query.util_value_parse import UtilValueParse
@@ -63,7 +64,7 @@ class FieldEquals(QueryNode):
         try:
             match self.v_type:
                 case EnumValueType.auto_:
-                    return f_value == self.value
+                    return UtilCompare.equals(f_value, self.value)
                 case EnumValueType.datetime_:
                     d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
                     return d == v
@@ -78,9 +79,9 @@ class FieldEquals(QueryNode):
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) == 0
                 case EnumValueType.string_:
-                    return str(f_value) == str(self.value)
+                    return UtilValueParse.to_str(f_value) == UtilValueParse.to_str(self.value)
                 case EnumValueType.stringIgnoreCase_:
-                    return str(f_value).lower() == str(self.value).lower()
+                    return UtilValueParse.to_str(f_value).lower() == UtilValueParse.to_str(self.value).lower()
         except Exception:
             return False
 
@@ -150,7 +151,7 @@ class FieldNotEquals(QueryNode):
         try:
             match self.v_type:
                 case EnumValueType.auto_:
-                    return f_value != self.value
+                    return not UtilCompare.equals(f_value, self.value)
                 case EnumValueType.datetime_:
                     d, v = UtilValueParse.datetimes(f_value, self.value, self.naive_utc_offset_minutes)
                     return d != v
@@ -165,9 +166,9 @@ class FieldNotEquals(QueryNode):
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) != 0
                 case EnumValueType.string_:
-                    return str(f_value) != str(self.value)
+                    return UtilValueParse.to_str(f_value) != UtilValueParse.to_str(self.value)
                 case EnumValueType.stringIgnoreCase_:
-                    return str(f_value).lower() != str(self.value).lower()
+                    return UtilValueParse.to_str(f_value).lower() != UtilValueParse.to_str(self.value).lower()
         except Exception:
             return False
 
@@ -254,11 +255,11 @@ class FieldGreaterThan(QueryNode):
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) > 0
                 case EnumValueType.string_:
-                    return str(f_value) > str(self.value)
+                    return UtilValueParse.to_str(f_value) > UtilValueParse.to_str(self.value)
                 case EnumValueType.stringIgnoreCase_:
-                    return str(f_value).lower() > str(self.value).lower()
+                    return UtilValueParse.to_str(f_value).lower() > UtilValueParse.to_str(self.value).lower()
                 case EnumValueType.auto_:
-                    return f_value > self.value
+                    return UtilCompare.is_orderable(f_value, self.value) and f_value > self.value
                 case EnumValueType.boolean_:
                     return False
         except Exception:
@@ -347,11 +348,11 @@ class FieldLessThan(QueryNode):
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) < 0
                 case EnumValueType.string_:
-                    return str(f_value) < str(self.value)
+                    return UtilValueParse.to_str(f_value) < UtilValueParse.to_str(self.value)
                 case EnumValueType.stringIgnoreCase_:
-                    return str(f_value).lower() < str(self.value).lower()
+                    return UtilValueParse.to_str(f_value).lower() < UtilValueParse.to_str(self.value).lower()
                 case EnumValueType.auto_:
-                    return f_value < self.value
+                    return UtilCompare.is_orderable(f_value, self.value) and f_value < self.value
                 case EnumValueType.boolean_:
                     return False
         except Exception:
@@ -440,11 +441,11 @@ class FieldGreaterThanOrEqual(QueryNode):
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) >= 0
                 case EnumValueType.string_:
-                    return str(f_value) >= str(self.value)
+                    return UtilValueParse.to_str(f_value) >= UtilValueParse.to_str(self.value)
                 case EnumValueType.stringIgnoreCase_:
-                    return str(f_value).lower() >= str(self.value).lower()
+                    return UtilValueParse.to_str(f_value).lower() >= UtilValueParse.to_str(self.value).lower()
                 case EnumValueType.auto_:
-                    return f_value >= self.value
+                    return UtilCompare.is_orderable(f_value, self.value) and f_value >= self.value
                 case EnumValueType.boolean_:
                     return False
         except Exception:
@@ -533,11 +534,11 @@ class FieldLessThanOrEqual(QueryNode):
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) <= 0
                 case EnumValueType.string_:
-                    return str(f_value) <= str(self.value)
+                    return UtilValueParse.to_str(f_value) <= UtilValueParse.to_str(self.value)
                 case EnumValueType.stringIgnoreCase_:
-                    return str(f_value).lower() <= str(self.value).lower()
+                    return UtilValueParse.to_str(f_value).lower() <= UtilValueParse.to_str(self.value).lower()
                 case EnumValueType.auto_:
-                    return f_value <= self.value
+                    return UtilCompare.is_orderable(f_value, self.value) and f_value <= self.value
                 case EnumValueType.boolean_:
                     return False
         except Exception:
@@ -582,7 +583,7 @@ class FieldMatchesRegex(QueryNode):
         value = UtilField.get_nested_field_value(data, self.field)
         if value is None:
             return False
-        return re.search(self.pattern, str(value)) is not None
+        return re.search(self.pattern, UtilValueParse.to_str(value)) is not None
 
     @override
     def to_dict(self) -> dict:
@@ -619,7 +620,7 @@ class FieldContains(QueryNode):
     def evaluate(self, data: dict) -> bool:
         v = UtilField.get_nested_field_value(data, self.field)
         if isinstance(v, (list, tuple, set)):
-            return self.value in v
+            return UtilCompare.contains(v, self.value)
         if isinstance(v, str) and isinstance(self.value, str):
             return self.value in v
         return False
@@ -657,7 +658,7 @@ class FieldIn(QueryNode):
 
     @override
     def evaluate(self, data: dict) -> bool:
-        return UtilField.get_nested_field_value(data, self.field) in self.values
+        return UtilCompare.contains(self.values, UtilField.get_nested_field_value(data, self.field))
 
     @override
     def to_dict(self) -> dict:
@@ -692,7 +693,7 @@ class FieldNotIn(QueryNode):
 
     @override
     def evaluate(self, data: dict) -> bool:
-        return UtilField.get_nested_field_value(data, self.field) not in self.values
+        return not UtilCompare.contains(self.values, UtilField.get_nested_field_value(data, self.field))
 
     @override
     def to_dict(self) -> dict:
@@ -728,7 +729,7 @@ class FieldStartsWith(QueryNode):
     @override
     def evaluate(self, data: dict) -> bool:
         f_value = UtilField.get_nested_field_value(data, self.field)
-        return str(f_value).startswith(self.value) if f_value is not None else False
+        return UtilValueParse.to_str(f_value).startswith(self.value) if f_value is not None else False
 
     @override
     def to_dict(self) -> dict:
@@ -764,7 +765,7 @@ class FieldEndsWith(QueryNode):
     @override
     def evaluate(self, data: dict) -> bool:
         f_value = UtilField.get_nested_field_value(data, self.field)
-        return str(f_value).endswith(self.value) if f_value is not None else False
+        return UtilValueParse.to_str(f_value).endswith(self.value) if f_value is not None else False
 
     @override
     def to_dict(self) -> dict:

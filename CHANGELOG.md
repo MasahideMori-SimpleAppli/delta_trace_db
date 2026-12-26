@@ -1,3 +1,25 @@
+## 0.9.0 (2026-12-27)
+
+The results of some conditions have changed so that the Dart and Python versions give the same results. The items that an
+`update` or `delete` query applies to can change too, so check your conditions before updating.
+
+* Added `skip_duplicate_keys` to `QueryBuilder.add` and `QueryBuilder.add_csv`. Items whose values of these keys are equal to those of an
+  existing item are not added. If permissions are used, the search or searchOne permission is also required.
+  `Query` was updated to version 11. Earlier versions ignore this argument and add the duplicates, so update the server first.
+* `add` and `addCsv` no longer notify the listeners if no items were added.
+* `auto_`, `FieldContains`, `FieldIn`, `FieldNotIn`, `start_after` and `end_before`: a bool is no longer equal to a
+  number (`True` and `1` are different), also inside lists and dicts.
+* `auto_`: a bool or a list is no longer greater or less than anything.
+* `string_`, `stringIgnoreCase_`, `FieldStartsWith`, `FieldEndsWith` and `FieldMatchesRegex`: a bool is now converted to
+  `"true"` / `"false"` instead of `"True"` / `"False"`. With `string_` and `stringIgnoreCase_`, None is converted to `"null"`.
+* `deleteOne` no longer returns the deleted item if `return_data` is False.
+* Fixed `update` and `delete` with `return_data` and `sort_obj`: if the values could not be sorted (e.g. a mix of ints
+  and floats with `auto_`), the query failed but the data had already been changed or deleted.
+* Fixed `add`, `addCsv`, `clearAdd` and `clearAddCsv` leaving an empty new collection when they failed.
+* Fixed `clear`, `clearAdd` and `clearAddCsv` with `reset_serial` resetting the serial number when they failed because 0 items
+  were affected. Set `must_affect_at_least_one` to False to reset the serial number of an empty collection.
+* Added these changes to the documentation site and the Agent Skills.
+
 ## 0.8.1 (2026-12-26)
 
 * `Query` and `MergeQueryParams` now raise a ValueError if a value has the wrong type, e.g. if `add_data` is not a list of

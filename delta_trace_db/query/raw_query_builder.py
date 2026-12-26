@@ -43,6 +43,7 @@ class RawQueryBuilder(QueryBuilder):
             mask_fields: Optional[List[str]] = None,
             mask_value: Any = None,
             add_missing_fields: bool = True,
+            skip_duplicate_keys: Optional[List[str]] = None,
     ):
         super().__init__(
             target=target,
@@ -70,6 +71,7 @@ class RawQueryBuilder(QueryBuilder):
             mask_fields=mask_fields,
             mask_value=mask_value,
             add_missing_fields=add_missing_fields,
+            skip_duplicate_keys=skip_duplicate_keys,
         )
         self.raw_add_data = raw_add_data
         self.template = template
@@ -79,7 +81,8 @@ class RawQueryBuilder(QueryBuilder):
             return_data: bool = False,
             must_affect_at_least_one: bool = True,
             serial_key: Optional[str] = None,
-            cause: Optional[Cause] = None) -> "RawQueryBuilder":
+            cause: Optional[Cause] = None,
+            skip_duplicate_keys: Optional[List[str]] = None) -> "RawQueryBuilder":
         """
         (en) Adds an item to the specified collection.
         If the specified collection does not already exist,
@@ -113,12 +116,20 @@ class RawQueryBuilder(QueryBuilder):
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
             to record the reason or initiator of a query.
+        skip_duplicate_keys: Optional[List[str]]
+            If set, items whose values of all these keys are equal to those of an existing item (or of
+            an earlier item to add) are not added. An item in which a key is missing or None is always
+            added. Nested fields can be specified with "." (e.g. address.city). The serial key cannot
+            be specified. This does not guarantee uniqueness, because other queries can still create
+            duplicates. If permissions are used, the search or searchOne permission on the target is
+            also required.
         """
         return cls(target=target, type_=EnumQueryType.add, raw_add_data=raw_add_data,
                    return_data=return_data,
                    must_affect_at_least_one=must_affect_at_least_one,
                    serial_key=serial_key,
-                   cause=cause)
+                   cause=cause,
+                   skip_duplicate_keys=skip_duplicate_keys)
 
     @classmethod
     def update(
@@ -396,6 +407,8 @@ class RawQueryBuilder(QueryBuilder):
         reset_serial: bool
             If true, resets the managed serial number to 0 on
             a clear or clearAdd query.
+            It is not reset if the query fails because 0 objects are affected
+            (see must_affect_at_least_one).
         cause: Optional[Cause]
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
@@ -506,5 +519,6 @@ class RawQueryBuilder(QueryBuilder):
             copy_to=self.copy_to,
             mask_fields=self.mask_fields,
             mask_value=self.mask_value,
-            add_missing_fields=self.add_missing_fields
+            add_missing_fields=self.add_missing_fields,
+            skip_duplicate_keys=self.skip_duplicate_keys
         )

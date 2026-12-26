@@ -41,7 +41,8 @@ class QueryBuilder:
                  copy_to: Optional[str] = None,
                  mask_fields: Optional[List[str]] = None,
                  mask_value: Any = None,
-                 add_missing_fields: bool = True):
+                 add_missing_fields: bool = True,
+                 skip_duplicate_keys: Optional[List[str]] = None):
         """
         (en) A builder class for easily constructing queries.
         In addition to constructors for creating each query,
@@ -80,6 +81,7 @@ class QueryBuilder:
         self.mask_fields = mask_fields
         self.mask_value = mask_value
         self.add_missing_fields = add_missing_fields
+        self.skip_duplicate_keys = skip_duplicate_keys
 
     @classmethod
     def add(cls, target: str,
@@ -87,7 +89,8 @@ class QueryBuilder:
             return_data: bool = False,
             must_affect_at_least_one: bool = True,
             serial_key: Optional[str] = None,
-            cause: Optional[Cause] = None) -> "QueryBuilder":
+            cause: Optional[Cause] = None,
+            skip_duplicate_keys: Optional[List[str]] = None) -> "QueryBuilder":
         """
         (en) Adds an item to the specified collection.
         If the specified collection does not already exist,
@@ -123,13 +126,21 @@ class QueryBuilder:
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
             to record the reason or initiator of a query.
+        skip_duplicate_keys: Optional[List[str]]
+            If set, items whose values of all these keys are equal to those of an existing item (or of
+            an earlier item to add) are not added. An item in which a key is missing or None is always
+            added. Nested fields can be specified with "." (e.g. address.city). The serial key cannot
+            be specified. This does not guarantee uniqueness, because other queries can still create
+            duplicates. If permissions are used, the search or searchOne permission on the target is
+            also required.
         """
         return cls(target, EnumQueryType.add,
                    add_data=add_data,
                    return_data=return_data,
                    must_affect_at_least_one=must_affect_at_least_one,
                    serial_key=serial_key,
-                   cause=cause)
+                   cause=cause,
+                   skip_duplicate_keys=skip_duplicate_keys)
 
     @classmethod
     def update(cls, target: str,
@@ -685,6 +696,8 @@ class QueryBuilder:
         reset_serial: bool
             If true, resets the managed serial number to 0 on
             a clear or clearAdd query.
+            It is not reset if the query fails because 0 objects are affected
+            (see must_affect_at_least_one).
         cause: Optional[Cause]
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
@@ -734,6 +747,8 @@ class QueryBuilder:
         reset_serial: bool
             If true, resets the managed serial number to 0 on
             a clear or clearAdd query.
+            It is not reset if the query fails because 0 objects are affected
+            (see must_affect_at_least_one).
         cause: Optional[Cause]
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
@@ -753,7 +768,8 @@ class QueryBuilder:
                 return_data: bool = False,
                 must_affect_at_least_one: bool = True,
                 serial_key: Optional[str] = None,
-                cause: Optional[Cause] = None) -> "QueryBuilder":
+                cause: Optional[Cause] = None,
+                skip_duplicate_keys: Optional[List[str]] = None) -> "QueryBuilder":
         """
         (en) Adds the items converted from CSV text to the specified collection.
         The first record is the header, and each following record becomes
@@ -794,13 +810,21 @@ class QueryBuilder:
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
             to record the reason or initiator of a query.
+        skip_duplicate_keys: Optional[List[str]]
+            If set, items whose values of all these keys are equal to those of an existing item (or of
+            an earlier item to add) are not added. An item in which a key is missing or None is always
+            added. Nested fields can be specified with "." (e.g. address.city). The serial key cannot
+            be specified. This does not guarantee uniqueness, because other queries can still create
+            duplicates. If permissions are used, the search or searchOne permission on the target is
+            also required.
         """
         return cls(target, EnumQueryType.addCsv,
                    csv_text=csv_text,
                    return_data=return_data,
                    must_affect_at_least_one=must_affect_at_least_one,
                    serial_key=serial_key,
-                   cause=cause)
+                   cause=cause,
+                   skip_duplicate_keys=skip_duplicate_keys)
 
     @classmethod
     def clear_add_csv(cls, target: str,
@@ -849,6 +873,8 @@ class QueryBuilder:
             The key must be one of the CSV column names.
         reset_serial: bool
             If true, resets the managed serial number to 0.
+            It is not reset if the query fails because 0 objects are affected
+            (see must_affect_at_least_one).
         cause: Optional[Cause]
             Optional metadata for auditing or logging.
             Useful in high-security environments or for autonomous AI programs
@@ -1201,5 +1227,6 @@ class QueryBuilder:
             copy_to=self.copy_to,
             mask_fields=self.mask_fields,
             mask_value=self.mask_value,
-            add_missing_fields=self.add_missing_fields
+            add_missing_fields=self.add_missing_fields,
+            skip_duplicate_keys=self.skip_duplicate_keys
         )
