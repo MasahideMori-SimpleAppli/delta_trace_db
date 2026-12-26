@@ -29,17 +29,22 @@ class UtilQuery {
   /// returns true if there are no problems.
   /// For an aggregate query with joins, the search or searchOne permission on
   /// each joined collection is also required.
+  /// A copyCollection query requires the search or searchOne permission on
+  /// the target, and the copyCollection permission on the new collection.
   ///
   /// (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
   /// 結合を含む aggregate クエリでは、結合する各コレクションの search または
   /// searchOne の権限も必要です。
+  /// copyCollection クエリでは、複製元の search または searchOne の権限と、
+  /// 複製先の copyCollection の権限が必要です。
   ///
   /// * [q] : The query you want to look up.
   /// * [collectionPermissions] : The permissions of the user performing
   /// this operation.
   /// Use null on the frontend, if this is null then everything is allowed.
   ///
-  /// Throws : ArgumentError. If the merge query does not have MergeQueryParams.
+  /// Throws : ArgumentError. If the merge query does not have MergeQueryParams,
+  /// or the copyCollection query does not have copyTo.
   static bool checkPermissions(
     Query q,
     Map<String, Permission>? collectionPermissions,
@@ -62,7 +67,23 @@ class UtilQuery {
             !_canRead(mqp.serialBase!, collectionPermissions)) {
           return false;
         }
-        return _canMerge(mqp.output, collectionPermissions);
+        return _isAllowed(
+          mqp.output,
+          EnumQueryType.merge,
+          collectionPermissions,
+        );
+      } else if (q.type == EnumQueryType.copyCollection) {
+        // 複製元の読み取り権限と、複製先の権限が必要。
+        final String? copyTo = q.copyTo;
+        if (copyTo == null) {
+          throw ArgumentError("The copyCollection query must have copyTo.");
+        }
+        return _canRead(q.target, collectionPermissions) &&
+            _isAllowed(
+              copyTo,
+              EnumQueryType.copyCollection,
+              collectionPermissions,
+            );
       } else {
         if (!collectionPermissions.containsKey(q.target)) {
           return false;
@@ -89,9 +110,13 @@ class UtilQuery {
         p.allows.contains(EnumQueryType.searchOne);
   }
 
-  static bool _canMerge(String collection, Map<String, Permission> perms) {
+  static bool _isAllowed(
+    String collection,
+    EnumQueryType type,
+    Map<String, Permission> perms,
+  ) {
     final Permission? p = perms[collection];
     if (p == null) return false;
-    return p.allows.contains(EnumQueryType.merge);
+    return p.allows.contains(type);
   }
 }

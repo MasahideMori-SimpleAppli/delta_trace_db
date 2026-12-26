@@ -409,6 +409,12 @@ class DeltaTraceDatabase extends CloneableFile {
           removeCollection(q.target);
         case EnumQueryType.merge:
           r = _executeMergeQuery(q);
+        case EnumQueryType.copyCollection:
+          r = _executeCopyCollectionQuery(q);
+        case EnumQueryType.mask:
+          r = col.mask(q);
+        case EnumQueryType.getKeys:
+          r = col.getKeys(q);
         case EnumQueryType.aggregate:
           r = col.aggregate(
             q,
@@ -437,7 +443,13 @@ class DeltaTraceDatabase extends CloneableFile {
         case EnumQueryType.merge:
         case EnumQueryType.addCsv:
         case EnumQueryType.clearAddCsv:
+        case EnumQueryType.copyCollection:
+        case EnumQueryType.mask:
           if (q.mustAffectAtLeastOne && r.updateCount == 0 && r.isSuccess) {
+            if (q.type == EnumQueryType.merge) {
+              // 失敗として扱うため、作成した空の出力コレクションを残さない。
+              removeCollection(q.mergeQueryParams!.output);
+            }
             return QueryResult<T>(
               isSuccess: false,
               target: q.target,
@@ -458,6 +470,7 @@ class DeltaTraceDatabase extends CloneableFile {
         case EnumQueryType.getAll:
         case EnumQueryType.count:
         case EnumQueryType.aggregate:
+        case EnumQueryType.getKeys:
           return r;
       }
     } on ArgumentError catch (e, stack) {
@@ -494,15 +507,15 @@ class DeltaTraceDatabase extends CloneableFile {
   /// During a transaction, after all operations are completed successfully,
   /// if there is a listener callback for each collection, it will be invoked.
   /// If there is a failure, nothing will be done.
-  /// removeCollection and merge queries cannot be executed and will return an
-  /// error message if they are included in a transaction.
+  /// removeCollection, merge and copyCollection queries cannot be executed and
+  /// will return an error message if they are included in a transaction.
   ///
   /// (ja) トランザクションクエリを実行します。
   /// サーバーサイドでは、この呼び出しの前に正規の呼び出しであるかどうかの
   /// 検証(JWTのチェックや呼び出し元ユーザーの権限のチェック)を行ってください。
   /// トランザクション時は、全ての処理が正常に完了後、各コレクションに
   /// リスナーのコールバックがあれば起動し、失敗の場合はなにもしません。
-  /// removeCollection及びmergeクエリは実行できず、
+  /// removeCollection、merge、copyCollectionクエリは実行できず、
   /// トランザクションに含まれる場合はエラーメッセージが返されます。
   ///
   /// * [q] : The query.
@@ -517,7 +530,8 @@ class DeltaTraceDatabase extends CloneableFile {
     // 許可されていないクエリが混ざっていないか調査し、混ざっていたら失敗にする。
     for (Query i in q.queries) {
       if (i.type == EnumQueryType.removeCollection ||
-          i.type == EnumQueryType.merge) {
+          i.type == EnumQueryType.merge ||
+          i.type == EnumQueryType.copyCollection) {
         return TransactionQueryResult(
           isSuccess: false,
           results: [],
@@ -613,6 +627,36 @@ class DeltaTraceDatabase extends CloneableFile {
       isSuccess: false,
       results: [],
       errorMessage: "Transaction failed",
+    );
+  }
+
+  /// (en) Run copyCollection query.
+  ///
+  /// (ja) コレクションの複製クエリを実行します。
+  ///
+  /// * [q] : The query.
+  QueryResult<T> _executeCopyCollectionQuery<T>(Query q) {
+    final Collection? source = findCollection(q.target);
+    final String? copyTo = q.copyTo;
+    String? errorMessage;
+    if (copyTo == null) {
+      errorMessage = "Argument error";
+    } else if (source == null) {
+      errorMessage = "The target collection does not exist.";
+    } else if (findCollection(copyTo) != null) {
+      errorMessage = "The copyTo collection already exists.";
+    } else {
+      _collections[copyTo] = source.clone();
+    }
+    return QueryResult<T>(
+      isSuccess: errorMessage == null,
+      target: q.target,
+      type: q.type,
+      result: [],
+      dbLength: source?.length ?? 0,
+      updateCount: errorMessage == null ? 1 : 0,
+      hitCount: 0,
+      errorMessage: errorMessage,
     );
   }
 
@@ -734,8 +778,10 @@ class DeltaTraceDatabase extends CloneableFile {
       // 作成された新しいデータを新しいコレクションとして追加する。
       if (mqp.serialBase != null) {
         // シリアルナンバーの値を引き継ぐ。
+        // コピーにより、保存できなくなる深さの値をここで例外にする。
         _collections[mqp.output] = Collection.fromData(
-          newData,
+          (UtilCopy.jsonableDeepCopy(newData) as List)
+              .cast<Map<String, dynamic>>(),
           findCollection(mqp.serialBase!)!.getSerialNum(),
         );
       } else {

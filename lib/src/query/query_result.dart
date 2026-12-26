@@ -37,7 +37,9 @@ class QueryResult<T> extends QueryExecutionResult {
   ///   - For "add": The list contains the added objects with serial keys.
   ///   - For "update": The list contains updated objects.
   ///   - For "delete": The list contains deleted objects.
-  ///   Note: For add/update/delete, the list is only populated if the
+  ///   - For "mask": The list contains masked objects.
+  ///   - For "getKeys": The list contains one map, {"keys": [field names]}.
+  ///   Note: For add/update/delete/mask, the list is only populated if the
   ///   query option [returnData] is set to true.
   /// * [dbLength] : DB side item length.
   /// This is The total number of items in the collection.
@@ -47,6 +49,7 @@ class QueryResult<T> extends QueryExecutionResult {
   /// When issuing a removeCollection query,
   /// if the target collection already exists, the result will be 1.
   /// if a non-existent collection is specified the result will be 0.
+  /// When issuing a copyCollection query, the result will be 1 if copied.
   /// * [hitCount] : The total number of items searched.
   /// * [errorMessage] : A message that is added only if an error occurs.
   QueryResult({

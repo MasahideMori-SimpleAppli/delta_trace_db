@@ -20,4 +20,7 @@ enum EnumQueryType {
   aggregate, // read only, calculates aggregations.
   addCsv, // add items converted from CSV text.
   clearAddCsv, // clear then add items converted from CSV text.
+  copyCollection, // copy a collection under a new name. Not allowed in a transaction.
+  mask, // overwrite the values of the specified fields in all items.
+  getKeys, // read only, get the field names used in all items.
 }

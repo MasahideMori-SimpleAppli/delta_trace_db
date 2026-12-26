@@ -38,6 +38,10 @@ class QueryBuilder {
   List<Aggregation>? aggregations;
   List<AggregateJoin>? joins;
   List<AggregateGroupKey>? groupBy;
+  String? copyTo;
+  List<String>? maskFields;
+  dynamic maskValue;
+  bool addMissingFields = true;
   Cause? cause;
 
   /// (en) Adds an item to the specified collection.
@@ -648,6 +652,110 @@ class QueryBuilder {
   }) : type = EnumQueryType.merge,
        target = mergeQueryParams!.base;
 
+  /// (en) Copies the specified collection under a new name.
+  /// All items are deep copied and the current serial number is inherited.
+  /// Listeners are not copied.
+  /// The query fails if the target does not exist or if a collection named
+  /// [copyTo] already exists.
+  /// This query cannot be included as part of a transaction query.
+  /// The executing user needs the search or searchOne permission on the
+  /// target, and the copyCollection permission on [copyTo].
+  ///
+  /// (ja) 指定されたコレクションを別名で複製します。
+  /// 全ての要素がディープコピーされ、現在のシリアルナンバーも引き継がれます。
+  /// リスナーは複製されません。
+  /// 複製元が存在しない場合や、[copyTo] のコレクションが既に存在する場合は失敗します。
+  /// このクエリはトランザクションクエリの一部として含めることはできません。
+  /// 実行には、[target] の search または searchOne の権限と、
+  /// [copyTo] の copyCollection の権限が必要です。
+  ///
+  /// * [target] : The name of the collection to copy.
+  /// * [copyTo] : The name of the new collection.
+  /// * [mustAffectAtLeastOne] : If true, the operation will be marked as
+  /// failed if it affects 0 objects.
+  /// If the operation is treated as a failure, the isSuccess flag of the
+  /// returned QueryResult will be set to false.
+  /// * [cause] : Optional metadata for auditing or logging.
+  /// Useful in high-security environments or for autonomous AI programs
+  /// to record the reason or initiator of a query.
+  QueryBuilder.copyCollection({
+    required this.target,
+    required String this.copyTo,
+    this.mustAffectAtLeastOne = true,
+    this.cause,
+  }) : type = EnumQueryType.copyCollection;
+
+  /// (en) Overwrites the specified fields of all items with a single value,
+  /// e.g. to hide personal information.
+  /// The original values cannot be restored,
+  /// so copy the collection first if they are still needed.
+  /// The query fails without changing anything if a specified field does not
+  /// exist in any item. If both a field and its nested field are specified,
+  /// the whole field is masked.
+  /// If the parent of a nested field is not a map (e.g. address is a string
+  /// for address.city), the parent is replaced with a map that contains only
+  /// the masked field, because it may contain the information to hide.
+  /// The inside of a list is not searched; specify the list itself.
+  ///
+  /// (ja) 全ての要素の指定フィールドを、1つの値で上書きします。
+  /// 個人情報を隠す場合などに使用します。
+  /// 元の値は復元できないため、必要な場合は先にコレクションを複製してください。
+  /// どの要素にも存在しないフィールドが指定された場合は、何も変更せずに失敗します。
+  /// フィールドとその内側のフィールドが両方指定された場合は、外側の全体をマスクします。
+  /// ネストしたフィールドの親がマップではない場合（address.city に対して address が
+  /// 文字列の場合など）は、隠すべき情報が含まれている可能性があるため、
+  /// 親をマスク済みのフィールドのみを持つマップに置き換えます。
+  /// リストの内側は探索されないため、リスト自体を指定してください。
+  ///
+  /// * [target] : The collection name in DB.
+  /// * [maskFields] : The fields to mask.
+  /// Nested fields can be specified with "." (e.g. address.city).
+  /// * [maskValue] : The value written to the fields.
+  /// Any JSON serializable value.
+  /// * [addMissingFields] : If true, the fields are also added to the items
+  /// that do not have them, and the masked fields are moved to the end of every
+  /// item, so that neither the keys nor their order reveal which items had a
+  /// value. If false, items without the field are left unchanged.
+  /// A nested field whose parent is null is treated as missing.
+  /// * [returnData] : If true, return the changed objs.
+  /// * [mustAffectAtLeastOne] : If true, the operation will be marked as
+  /// failed if it affects 0 objects.
+  /// If the operation is treated as a failure, the isSuccess flag of the
+  /// returned QueryResult will be set to false.
+  /// * [cause] : Optional metadata for auditing or logging.
+  /// Useful in high-security environments or for autonomous AI programs
+  /// to record the reason or initiator of a query.
+  QueryBuilder.mask({
+    required this.target,
+    required List<String> this.maskFields,
+    required this.maskValue,
+    this.addMissingFields = true,
+    this.returnData = false,
+    this.mustAffectAtLeastOne = true,
+    this.cause,
+  }) : type = EnumQueryType.mask;
+
+  /// (en) Gets the names of all fields used in the specified collection.
+  /// All items are scanned, so fields that only some items have are included.
+  /// QueryResult.result contains one map, {"keys": [...]}, whose list is in
+  /// the order in which the fields first appear.
+  /// Nested fields are also included, joined with "."
+  /// (e.g. address, address.city). The inside of a list is not searched.
+  ///
+  /// (ja) 指定されたコレクションで使われている全てのフィールドの名前を取得します。
+  /// 全ての要素を走査するため、一部の要素だけが持つフィールドも含まれます。
+  /// QueryResult.result には {"keys": [...]} という1つのマップが入り、
+  /// リストはフィールドが最初に現れた順になります。
+  /// ネストしたフィールドも "." で連結して含まれます（例: address, address.city）。
+  /// リストの内側は探索されません。
+  ///
+  /// * [target] : The collection name in DB.
+  /// * [cause] : Optional metadata for auditing or logging.
+  /// Useful in high-security environments or for autonomous AI programs
+  /// to record the reason or initiator of a query.
+  QueryBuilder.getKeys({required this.target, this.cause})
+    : type = EnumQueryType.getKeys;
+
   /// (en) This method can be used if you want to change only the search position.
   ///
   /// (ja) 検索位置だけを変更したい場合に利用できるメソッドです。
@@ -740,6 +848,10 @@ class QueryBuilder {
       aggregations: aggregations,
       joins: joins,
       groupBy: groupBy,
+      copyTo: copyTo,
+      maskFields: maskFields,
+      maskValue: maskValue,
+      addMissingFields: addMissingFields,
       cause: cause,
     );
   }

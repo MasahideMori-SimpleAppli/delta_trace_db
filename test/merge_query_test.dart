@@ -376,4 +376,27 @@ void main() {
     // 元データを破壊していないことを検証
     expect(baseCollection[0].containsKey("groupId"), isTrue);
   });
+
+  // 空の base で失敗した場合は出力コレクションを残さず、許可した場合は空で作成する。
+  test('merge with empty base', () {
+    final db = DeltaTraceDatabase();
+    db.collection("base");
+    QueryResult merge(bool mustAffect) => db.executeQuery(
+      RawQueryBuilder.merge(
+        mergeQueryParams: MergeQueryParams(
+          base: "base",
+          source: [],
+          relationKey: "id",
+          sourceKeys: [],
+          output: "out",
+          dslTmp: {"id": "base.id"},
+        ),
+        mustAffectAtLeastOne: mustAffect,
+      ).build(),
+    );
+    expect(merge(true).isSuccess, false);
+    expect(db.findCollection("out"), null);
+    expect(merge(false).isSuccess, true);
+    expect(db.findCollection("out")!.length, 0);
+  });
 }

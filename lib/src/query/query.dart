@@ -14,7 +14,7 @@ import 'package:delta_trace_db/delta_trace_db.dart';
 /// そのログは完全なDB操作の履歴になります。
 class Query extends CloneableFile {
   static const String className = "Query";
-  static const String version = "9";
+  static const String version = "10";
 
   String target;
   EnumQueryType type;
@@ -38,6 +38,10 @@ class Query extends CloneableFile {
   List<Aggregation>? aggregations;
   List<AggregateJoin>? joins;
   List<AggregateGroupKey>? groupBy;
+  String? copyTo;
+  List<String>? maskFields;
+  dynamic maskValue;
+  bool addMissingFields;
   Cause? cause;
 
   /// (en) This is a query class for DB operations. It is usually built using
@@ -124,6 +128,15 @@ class Query extends CloneableFile {
   /// * [groupBy] : Use aggregate type only. The keys used to group the items.
   /// If set, the result contains one map per group, which can be sorted
   /// with [sortObj].
+  /// * [copyTo] : Use copyCollection type only.
+  /// The name of the new collection. It must not exist yet.
+  /// * [maskFields] : Use mask type only. The fields to mask.
+  /// Nested fields can be specified with "." (e.g. address.city).
+  /// * [maskValue] : Use mask type only.
+  /// The value written to the masked fields.
+  /// * [addMissingFields] : Use mask type only. If true, the masked fields are
+  /// also added to the items that do not have them, so that their absence is
+  /// hidden.
   /// * [cause] : You can add further parameters such as why this query was
   /// made and who made it.
   /// This is useful if you have high security requirements or want to run the
@@ -153,6 +166,10 @@ class Query extends CloneableFile {
     this.aggregations,
     this.joins,
     this.groupBy,
+    this.copyTo,
+    this.maskFields,
+    this.maskValue,
+    this.addMissingFields = true,
     this.cause,
   });
 
@@ -210,6 +227,10 @@ class Query extends CloneableFile {
                 )
                 .toList()
           : null,
+      copyTo: src["copyTo"],
+      maskFields: (src["maskFields"] as List?)?.cast<String>(),
+      maskValue: src["maskValue"],
+      addMissingFields: src["addMissingFields"] ?? true,
       cause: src["cause"] != null ? Cause.fromDict(src["cause"]) : null,
     );
   }
@@ -244,6 +265,10 @@ class Query extends CloneableFile {
       "aggregations": aggregations?.map((e) => e.toDict()).toList(),
       "joins": joins?.map((e) => e.toDict()).toList(),
       "groupBy": groupBy?.map((e) => e.toDict()).toList(),
+      "copyTo": copyTo,
+      "maskFields": maskFields == null ? null : [...maskFields!],
+      "maskValue": UtilCopy.jsonableDeepCopy(maskValue),
+      "addMissingFields": addMissingFields,
       "cause": cause?.toDict(),
     };
   }

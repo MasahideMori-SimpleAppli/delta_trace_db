@@ -2,8 +2,10 @@ import 'package:collection/collection.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_mask.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_group.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_join.dart';
+import 'package:delta_trace_db/src/query/util_field.dart';
 
 final Logger _logger = Logger('delta_trace_db.db.delta_trace_db_collection');
 
@@ -287,7 +289,8 @@ class Collection extends CloneableFile {
       for (int i = 0; i < _data.length; i++) {
         if (_evaluate(_data[i], q.queryNode!)) {
           _data[i].addAll(
-            UtilCopy.jsonableDeepCopy(q.overrideData!) as Map<String, dynamic>,
+            UtilCopy.jsonableDeepCopy(q.overrideData!, depth: 1)
+                as Map<String, dynamic>,
           );
           r.add(_data[i]);
           if (isSingleTarget) break;
@@ -312,7 +315,8 @@ class Collection extends CloneableFile {
       for (int i = 0; i < _data.length; i++) {
         if (_evaluate(_data[i], q.queryNode!)) {
           _data[i].addAll(
-            UtilCopy.jsonableDeepCopy(q.overrideData!) as Map<String, dynamic>,
+            UtilCopy.jsonableDeepCopy(q.overrideData!, depth: 1)
+                as Map<String, dynamic>,
           );
           count += 1;
           if (isSingleTarget) break;
@@ -641,18 +645,23 @@ class Collection extends CloneableFile {
   ///
   /// * [q] : The query.
   QueryResult<T> conformToTemplate<T>(Query q) {
+    // 不正な値や、書き込むとDBを保存できなくなる深さの値は、変更前に例外にする。
+    final Map<String, dynamic> template = UtilCopy.jsonableDeepCopy(
+      q.template!,
+      depth: 1,
+    );
     for (Map<String, dynamic> item in _data) {
       // 1. 削除処理：itemにあるがtmpに無いキーは削除
       final keysToRemove = item.keys
-          .where((key) => !q.template!.containsKey(key))
+          .where((key) => !template.containsKey(key))
           .toList();
       for (String key in keysToRemove) {
         item.remove(key);
       }
       // 2. 追加処理：tmpにあるがitemに無いキーを追加
-      for (String key in q.template!.keys) {
+      for (String key in template.keys) {
         if (!item.containsKey(key)) {
-          item[key] = UtilCopy.jsonableDeepCopy(q.template![key]);
+          item[key] = UtilCopy.jsonableDeepCopy(template[key]);
         }
       }
     }
@@ -723,6 +732,74 @@ class Collection extends CloneableFile {
       dbLength: _data.length,
       updateCount: updateCount,
       hitCount: updateCount,
+    );
+  }
+
+  /// (en) Overwrites the specified fields of all items with the mask value.
+  /// The operation will fail without changing anything if a specified field
+  /// does not exist in any item.
+  ///
+  /// (ja) 全ての要素の指定フィールドを、マスク値で上書きします。
+  /// どの要素にも存在しないフィールドが指定された場合は、何も変更せずに失敗します。
+  ///
+  /// * [q] : The query.
+  QueryResult<T> mask<T>(Query q) {
+    if (_data.isNotEmpty) {
+      for (final field in q.maskFields!) {
+        if (!_data.any((item) => UtilField.hasField(item, field))) {
+          return QueryResult<T>(
+            isSuccess: false,
+            target: q.target,
+            type: q.type,
+            result: [],
+            dbLength: _data.length,
+            updateCount: 0,
+            hitCount: 0,
+            errorMessage:
+                'The field specified in maskFields does not exist in any item: $field',
+          );
+        }
+      }
+    }
+    final List<Map<String, dynamic>> r = UtilMask.maskItems(
+      _data,
+      q.maskFields!,
+      q.maskValue,
+      q.addMissingFields,
+    );
+    if (r.isNotEmpty) {
+      notifyListeners();
+    }
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: q.returnData
+          ? (UtilCopy.jsonableDeepCopy(r) as List).cast<Map<String, dynamic>>()
+          : [],
+      dbLength: _data.length,
+      updateCount: r.length,
+      hitCount: r.length,
+    );
+  }
+
+  /// (en) Gets the names of all fields used in the items,
+  /// including nested fields.
+  ///
+  /// (ja) 要素で使われている全てのフィールドの名前を、ネストしたものも含めて取得します。
+  ///
+  /// * [q] : The query.
+  QueryResult<T> getKeys<T>(Query q) {
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: [
+        {"keys": UtilField.collectKeys(_data)},
+      ],
+      dbLength: _data.length,
+      updateCount: 0,
+      hitCount: _data.length,
     );
   }
 

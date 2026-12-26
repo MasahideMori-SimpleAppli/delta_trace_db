@@ -44,6 +44,7 @@ export 'src/query/util_query.dart';
 export 'package:simple_portable_numeric/simple_portable_numeric.dart';
 
 // internal only
+// export 'src/db/util_mask.dart';
 // export 'src/query/util_field.dart';
 // export 'src/query/util_portable_numeric.dart';
 // export 'src/query/aggregate/util_aggregate.dart';
