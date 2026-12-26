@@ -45,6 +45,13 @@ class MergeQueryParams(CloneableFile):
             when adding items. Ignored if `serial_base` is set.
         """
         super().__init__()
+        # 型の違う値がDBに書き込まれないよう、ここで例外にする。
+        if not all(isinstance(i, str) for i in (base, relation_key, output)):
+            raise ValueError("base, relation_key and output must be str.")
+        if not all(isinstance(i, list) and all(isinstance(e, str) for e in i) for i in (source, source_keys)):
+            raise ValueError("source and source_keys must be lists of str.")
+        if not (isinstance(dsl_tmp, dict) and all(isinstance(k, str) for k in dsl_tmp)):
+            raise ValueError("dsl_tmp must be a dict whose keys are str.")
         self.base = base
         self.source = source
         self.relation_key = relation_key

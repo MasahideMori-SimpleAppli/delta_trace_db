@@ -608,6 +608,8 @@ class Collection(CloneableFile):
         q: Query
             The query.
         """
+        if q.rename_before is None or q.rename_after is None:
+            raise ValueError("rename_before and rename_after are required.")
         r = []
         for item in self._data:
             if q.rename_before not in item:
@@ -754,6 +756,8 @@ class Collection(CloneableFile):
         q: Query
             The query.
         """
+        if q.add_data is None:
+            raise ValueError("add_data is required.")
         add_data = UtilCopy.jsonable_deep_copy(q.add_data)
         if q.serial_key is not None:
             # 対象キーの存在チェック

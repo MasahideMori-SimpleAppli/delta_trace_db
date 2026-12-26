@@ -155,8 +155,23 @@ class Query(CloneableFile):
         add_missing_fields: bool
             Use mask type only. If true, the masked fields are also added to the
             items that do not have them, so that their absence is hidden.
+
+        Raises
+        ------
+        ValueError
+            Throws on ValueError if add_data is not a list of dicts, override_data or template is not a dict,
+            or target, rename_before or rename_after is not a string.
         """
         super().__init__()
+        # 型の違う値がDBに書き込まれないよう、ここで例外にする。
+        if not isinstance(target, str):
+            raise ValueError("target must be a str.")
+        if add_data is not None and not (isinstance(add_data, list) and all(isinstance(i, dict) for i in add_data)):
+            raise ValueError("add_data must be a list of dicts.")
+        for name, value, type_class in (("override_data", override_data, dict), ("template", template, dict),
+                                        ("rename_before", rename_before, str), ("rename_after", rename_after, str)):
+            if value is not None and not isinstance(value, type_class):
+                raise ValueError(f"{name} must be a {type_class.__name__}.")
         self.target = target
         self.type = type_
         self.add_data = add_data

@@ -1,3 +1,12 @@
+## 0.8.1 (2026-12-26)
+
+* `Query` and `MergeQueryParams` now raise a ValueError if a value has the wrong type, e.g. if `add_data` is not a list of
+  dicts. Previously, such values in a query received as JSON could be written to the database, and later searches or
+  exports could fail. If you run a server that receives queries from outside, updating is recommended.
+* Fixed `clearAdd` without `add_data` and `conformToTemplate` with an invalid template: they failed, but the existing data had
+  already been deleted.
+* `renameField` without `rename_before` or `rename_after` now fails without changing anything.
+
 ## 0.8.0 (2026-12-26)
 
 * Added the `copyCollection` query type (`QueryBuilder.copy_collection`), which copies a collection under a new name
