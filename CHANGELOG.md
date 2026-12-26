@@ -18,6 +18,7 @@ The results of some conditions have changed so that the Dart and Python versions
 * Fixed `clear`, `clearAdd` and `clearAddCsv` with `resetSerial` resetting the serial number when they failed because 0 items
   were affected. Set `mustAffectAtLeastOne` to false to reset the serial number of an empty collection.
 * Added these changes to the documentation site and the Agent Skills.
+* Improved the documentation on skipping duplicates when adding CSV data.
 
 ## 0.8.1 (2026-12-26)
 
