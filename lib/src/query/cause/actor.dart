@@ -1,6 +1,7 @@
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:collection/collection.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 
 /// (en) This class defines the information of the person who
 /// requested the database operation.
@@ -189,7 +190,7 @@ class Actor extends CloneableFile {
       src["id"],
       collectionPermissions: collectionPermissions,
       context: src["context"] != null
-          ? src["context"] as Map<String, dynamic>
+          ? UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>
           : null,
       name: _parseString(src, 'name'),
       email: _parseString(src, 'email'),
@@ -222,7 +223,7 @@ class Actor extends CloneableFile {
       "type": type.name,
       "id": id,
       "collectionPermissions": mCollectionPermissions,
-      "context": UtilCopy.jsonableDeepCopy(context),
+      "context": UtilNonFinite.encode(context),
       'name': name,
       'email': email,
       'createdAt': _toIsoUtcString(createdAt),

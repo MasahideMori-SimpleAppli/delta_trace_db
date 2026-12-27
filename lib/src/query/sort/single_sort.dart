@@ -173,7 +173,8 @@ class SingleSort extends CloneableFile implements AbstractSort {
         // 型指定での特殊処理
         case EnumValueType.floatEpsilon12_:
           final diff = (aValue as double) - (bValue as double);
-          if (diff.abs() < 1e-12) {
+          // Infinity 同士の差は NaN になるため、先に同じ値か調べる。
+          if (aValue == bValue || diff.abs() < 1e-12) {
             result = 0;
           } else {
             result = diff < 0 ? -1 : 1;
@@ -185,7 +186,10 @@ class SingleSort extends CloneableFile implements AbstractSort {
             final int bInt = bValue ? 1 : 0;
             result = aInt.compareTo(bInt);
           } else if (aValue is Comparable && bValue is Comparable) {
-            if (aValue.runtimeType != bValue.runtimeType) {
+            // JavaScript では 2.0 の型が int になり区別できないため、数値同士なら型を調べない。
+            final bool isJsNum =
+                identical(0, 0.0) && aValue is num && bValue is num;
+            if (!isJsNum && aValue.runtimeType != bValue.runtimeType) {
               throw Exception('Incompatible types');
             }
             result = aValue.compareTo(bValue);

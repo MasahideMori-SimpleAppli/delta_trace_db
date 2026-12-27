@@ -1,5 +1,6 @@
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 
 /// (en) This is a query class for DB operations. It is usually built using
 /// QueryBuilder or RawQueryBuilder.
@@ -95,7 +96,7 @@ class Query extends CloneableFile {
   /// * [endBefore] : Used only with search or getAll types.
   /// If you pass in a serialized version of a search result
   /// object, the search will return results from the object before that one,
-  /// and any offset or startAfter specified will be ignored.
+  /// but it is ignored if offset or startAfter is specified.
   /// This does not work if there are multiple identical objects because it
   /// compares the object values, and is slightly slower than specifying an
   /// offset, but it works fine even if new objects are added during the search.
@@ -200,11 +201,11 @@ class Query extends CloneableFile {
       target: src["target"],
       type: EnumQueryType.values.byName(src["type"]),
       addData: src["addData"] != null
-          ? (src["addData"] as List).cast<Map<String, dynamic>>()
+          ? UtilNonFinite.decodeItems(src["addData"])
           : null,
       csvText: src.containsKey("csvText") ? src["csvText"] : null,
-      overrideData: src["overrideData"],
-      template: src["template"],
+      overrideData: UtilNonFinite.decodeMap(src["overrideData"]),
+      template: UtilNonFinite.decodeMap(src["template"]),
       queryNode: src["queryNode"] != null
           ? QueryNode.fromDict(src["queryNode"])
           : null,
@@ -212,8 +213,8 @@ class Query extends CloneableFile {
           ? AbstractSort.fromDict(src["sortObj"])
           : null,
       offset: src["offset"],
-      startAfter: src["startAfter"],
-      endBefore: src["endBefore"],
+      startAfter: UtilNonFinite.decodeMap(src["startAfter"]),
+      endBefore: UtilNonFinite.decodeMap(src["endBefore"]),
       renameBefore: src["renameBefore"],
       renameAfter: src["renameAfter"],
       limit: src["limit"],
@@ -241,7 +242,7 @@ class Query extends CloneableFile {
           : null,
       copyTo: src["copyTo"],
       maskFields: (src["maskFields"] as List?)?.cast<String>(),
-      maskValue: src["maskValue"],
+      maskValue: UtilNonFinite.decode(src["maskValue"]),
       addMissingFields: src["addMissingFields"] ?? true,
       skipDuplicateKeys: (src["skipDuplicateKeys"] as List?)?.cast<String>(),
       cause: src["cause"] != null ? Cause.fromDict(src["cause"]) : null,
@@ -256,17 +257,16 @@ class Query extends CloneableFile {
       "target": target,
       "type": type.name,
       "addData": addData != null
-          ? (UtilCopy.jsonableDeepCopy(addData) as List)
-                .cast<Map<String, dynamic>>()
+          ? (UtilNonFinite.encode(addData) as List).cast<Map<String, dynamic>>()
           : null,
       "csvText": csvText,
-      "overrideData": UtilCopy.jsonableDeepCopy(overrideData),
-      "template": UtilCopy.jsonableDeepCopy(template),
+      "overrideData": UtilNonFinite.encode(overrideData),
+      "template": UtilNonFinite.encode(template),
       "queryNode": queryNode?.toDict(),
       "sortObj": sortObj?.toDict(),
       "offset": offset,
-      "startAfter": UtilCopy.jsonableDeepCopy(startAfter),
-      "endBefore": UtilCopy.jsonableDeepCopy(endBefore),
+      "startAfter": UtilNonFinite.encode(startAfter),
+      "endBefore": UtilNonFinite.encode(endBefore),
       "renameBefore": renameBefore,
       "renameAfter": renameAfter,
       "limit": limit,
@@ -280,7 +280,7 @@ class Query extends CloneableFile {
       "groupBy": groupBy?.map((e) => e.toDict()).toList(),
       "copyTo": copyTo,
       "maskFields": maskFields == null ? null : [...maskFields!],
-      "maskValue": UtilCopy.jsonableDeepCopy(maskValue),
+      "maskValue": UtilNonFinite.encode(maskValue),
       "addMissingFields": addMissingFields,
       "skipDuplicateKeys": skipDuplicateKeys == null
           ? null

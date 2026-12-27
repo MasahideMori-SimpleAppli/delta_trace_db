@@ -94,6 +94,24 @@ class UtilDateTime {
     return (value: t.subtract(Duration(minutes: offset)), isNaive: false);
   }
 
+  /// (en) Returns the DateTime of a string that DateTime.toIso8601String or
+  /// [tryParse] supports. Other values are returned as they are, including a
+  /// local time that does not exist on the running machine because of
+  /// daylight saving time.
+  ///
+  /// (ja) DateTime.toIso8601String の形式か、[tryParse] が対応する形式の文字列を
+  /// DateTime に変換して返します。それ以外の値はそのまま返します。
+  /// 夏時間のために実行環境に存在しないローカル時刻も、そのまま返します。
+  ///
+  /// * [value] : The conversion target.
+  static dynamic toDateTimeIfPossible(dynamic value) {
+    final DateTime? d = value is String ? DateTime.tryParse(value) : null;
+    if (d == null) return value;
+    // 4桁に収まらない年は、toIso8601String が符号付きの6桁で出力する。
+    if (value.startsWith(RegExp(r'[+-][0-9]{6}-'))) return d;
+    return fromDateTime(d) == tryParse(value) ? d : value;
+  }
+
   /// (en) Returns [d] as a NaiveOrUtc. A non-UTC DateTime is treated as a
   /// naive value whose date and time are the fields of [d].
   ///

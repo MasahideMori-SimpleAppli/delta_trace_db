@@ -201,8 +201,8 @@ class UtilAggregate {
               "mean_ with decimal_ requires scale and rounding.",
             );
           }
-          if (a.scale! < 0) {
-            throw ArgumentError("scale must be 0 or more.");
+          if (a.scale! < 0 || a.scale! > 1000) {
+            throw ArgumentError("scale must be from 0 to 1000.");
           }
         }
         if (isDecimal) {

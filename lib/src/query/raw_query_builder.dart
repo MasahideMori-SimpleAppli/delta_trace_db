@@ -211,7 +211,7 @@ class RawQueryBuilder extends QueryBuilder {
   /// offset, but it works fine even if new objects are added during the search.
   /// * [endBefore] : If you pass in a serialized version of a search result
   /// object, the search will return results from the object before that one,
-  /// and any offset or startAfter specified will be ignored.
+  /// but it is ignored if offset or startAfter is specified.
   /// This does not work if there are multiple identical objects because it
   /// compares the object values, and is slightly slower than specifying an
   /// offset, but it works fine even if new objects are added during the search.
@@ -281,7 +281,7 @@ class RawQueryBuilder extends QueryBuilder {
   /// offset, but it works fine even if new objects are added during the search.
   /// * [endBefore] : If you pass in a serialized version of a search result
   /// object, the search will return results from the object before that one,
-  /// and any offset or startAfter specified will be ignored.
+  /// but it is ignored if offset or startAfter is specified.
   /// This does not work if there are multiple identical objects because it
   /// compares the object values, and is slightly slower than specifying an
   /// offset, but it works fine even if new objects are added during the search.
@@ -685,7 +685,7 @@ class RawQueryBuilder extends QueryBuilder {
   ///
   /// * [newEndBefore] : If you pass in a serialized version of a search result
   /// object, the search will return results from the object before that one,
-  /// and any offset or startAfter specified will be ignored.
+  /// but it is ignored if offset or startAfter is specified.
   /// This does not work if there are multiple identical objects because it
   /// compares the object values, and is slightly slower than specifying an
   /// offset, but it works fine even if new objects are added during the search.

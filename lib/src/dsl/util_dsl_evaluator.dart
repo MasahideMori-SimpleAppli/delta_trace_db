@@ -1,4 +1,5 @@
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/dsl/merge_source_index.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 
 /// (en) Internal object for handling the results of decomposing references
@@ -16,6 +17,10 @@ class _DSLObj {
   factory _DSLObj.fromStr(String s) {
     if (s.isEmpty) {
       throw FormatException('Empty DSL path');
+    }
+    // [base.a, 0.b] のような複数の式は使用できない。
+    if (s.contains(',')) {
+      throw FormatException('Invalid DSL path');
     }
     final dot = s.indexOf('.');
     if (dot == -1) {
@@ -44,10 +49,11 @@ class UtilDslEvaluator {
   /// * [base] : A base collection item.
   /// * [source] : A list of related items retrieved from each related collection.
   /// The index matches the MergeQueryParams.source.
+  /// The item is null if no related item was found.
   static dynamic run(
     dynamic template,
     Map<String, dynamic> base,
-    List<Map<String, dynamic>> source,
+    List<Map<String, dynamic>?> source,
   ) {
     // Map → 各 value を評価
     if (template is Map<String, dynamic>) {
@@ -79,10 +85,11 @@ class UtilDslEvaluator {
   /// * [base] : A base collection item.
   /// * [source] : A list of related items retrieved from each related collection.
   /// The index matches the MergeQueryParams.source.
+  /// The item is null if no related item was found.
   static dynamic parse(
     String dsl,
     Map<String, dynamic> base,
-    List<Map<String, dynamic>> source,
+    List<Map<String, dynamic>?> source,
   ) {
     dsl = dsl.trim();
 
@@ -127,9 +134,9 @@ class UtilDslEvaluator {
       if (bracket == -1) throw FormatException('Invalid DSL path');
       final targetPart = body.substring(0, bracket);
       final pathsPart = body.substring(bracket + 1);
-      final Map<String, dynamic> r = UtilCopy.jsonableDeepCopy(
-        _getTargetCollection(targetPart, base, source),
-      );
+      final target = _getTargetCollection(targetPart, base, source);
+      if (target == null) return null;
+      final Map<String, dynamic> r = UtilCopy.jsonableDeepCopy(target);
       for (final raw in pathsPart.split(',')) {
         final path = raw.trim();
         if (path.isEmpty) continue;
@@ -141,6 +148,7 @@ class UtilDslEvaluator {
     // N or N.xxx
     final dslObj = _DSLObj.fromStr(dsl);
     final target = _getTargetCollection(dslObj.target, base, source);
+    if (target == null) return null;
     if (dslObj.keyPath == null) {
       return UtilCopy.jsonableDeepCopy(target);
     } else {
@@ -150,11 +158,12 @@ class UtilDslEvaluator {
     }
   }
 
-  /// DSLのターゲットとして指定されたコレクションを取得します。
-  static Map<String, dynamic> _getTargetCollection(
+  /// DSLのターゲットとして指定されたアイテムを取得します。
+  /// 対応するアイテムが見つからなかった場合は null を返します。
+  static Map<String, dynamic>? _getTargetCollection(
     String target,
     Map<String, dynamic> base,
-    List<Map<String, dynamic>> source,
+    List<Map<String, dynamic>?> source,
   ) {
     if (target == "base") {
       return base;
@@ -183,36 +192,25 @@ class UtilDslEvaluator {
   }
 
   /// (en) Interprets the relation to get the list of items to merge.
+  /// Items that were not found are null.
   ///
   /// (ja) リレーションを解釈してマージ対象のアイテムのリストを取得します。
+  /// 見つからなかったアイテムは null になります。
   ///
   /// * [baseItem] : The merge base item.
   /// * [sourceCollections] : The merge target collections.
   /// * [relationKey] : Merge relation key of base item.
   /// * [sourceKeys] : Merge relation keys of sourceCollections.
-  static List<Map<String, dynamic>> resolveSourceItems(
+  static List<Map<String, dynamic>?> resolveSourceItems(
     Map<String, dynamic> baseItem,
     List<List<Map<String, dynamic>>> sourceCollections,
     String relationKey,
     List<String> sourceKeys,
   ) {
-    final List<Map<String, dynamic>> result = [];
-    for (int i = 0; i < sourceCollections.length; i++) {
-      final sourceKey = sourceKeys[i];
-      final baseValue = UtilField.getNestedFieldValue(baseItem, relationKey);
-      Map<String, dynamic>? hit;
-      if (baseValue != null) {
-        for (final item in sourceCollections[i]) {
-          final sourceValue = UtilField.getNestedFieldValue(item, sourceKey);
-          if (sourceValue == baseValue) {
-            hit = item;
-            break;
-          }
-        }
-      }
-      // 見つからなくても index を揃える
-      result.add(hit ?? <String, dynamic>{});
-    }
-    return result;
+    final dynamic v = UtilField.getNestedFieldValue(baseItem, relationKey);
+    return [
+      for (int i = 0; i < sourceCollections.length; i++)
+        MergeSourceIndex(sourceCollections[i], sourceKeys[i]).find(v),
+    ];
   }
 }

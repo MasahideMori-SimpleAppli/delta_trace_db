@@ -50,6 +50,7 @@ class Aggregation extends CloneableFile {
   /// or "count_" for count_ without a field.
   /// * [scale] : Used only for mean_ with decimal_, and required for it.
   /// The number of digits after the decimal point of the result.
+  /// It must be from 0 to 1000.
   /// * [rounding] : Used only for mean_ with decimal_, and required for it.
   /// The rounding mode of the result.
   Aggregation(

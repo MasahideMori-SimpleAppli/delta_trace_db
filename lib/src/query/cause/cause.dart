@@ -1,5 +1,6 @@
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 
 /// (en) A class for entering a description of a query.
 /// If you write this class accurately, you can log queries and
@@ -74,7 +75,7 @@ class Cause extends CloneableFile {
       why: src["why"],
       from: src["from"],
       context: src["context"] != null
-          ? src["context"] as Map<String, dynamic>
+          ? UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>
           : null,
       confidenceScore: _d(src["confidenceScore"]),
     );
@@ -97,7 +98,7 @@ class Cause extends CloneableFile {
       "what": what,
       "why": why,
       "from": from,
-      "context": UtilCopy.jsonableDeepCopy(context),
+      "context": UtilNonFinite.encode(context),
       "confidenceScore": confidenceScore,
     };
   }

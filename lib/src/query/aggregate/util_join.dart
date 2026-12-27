@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 
 /// (en) Utilities for the joins of aggregate queries.
@@ -52,7 +53,7 @@ class UtilJoin {
       for (final Map<String, dynamic> s in source) {
         final dynamic v = UtilField.getNestedFieldValue(s, j.foreignKey);
         if (v == null) continue;
-        final String k = jsonEncode(v);
+        final String k = jsonEncode(UtilNonFinite.encode(v, strict: false));
         if (index.containsKey(k)) {
           duplicates.add(k);
         } else {
@@ -72,7 +73,7 @@ class UtilJoin {
             "The value of '${j.localKey}' is null (join alias: '${j.alias}').",
           );
         }
-        final String k = jsonEncode(v);
+        final String k = jsonEncode(UtilNonFinite.encode(v, strict: false));
         if (duplicates.contains(k)) {
           throw ArgumentError(
             "More than one item in '${j.collection}' has the same "

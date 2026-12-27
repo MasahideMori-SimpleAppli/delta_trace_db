@@ -4,6 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
 import 'package:delta_trace_db/src/db/util_duplicate.dart';
 import 'package:delta_trace_db/src/db/util_mask.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
+import 'package:delta_trace_db/src/db/util_paging.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_group.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_join.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
@@ -80,14 +82,14 @@ class Collection extends CloneableFile {
   }
 
   /// (en) Restore this object from the dictionary.
-  /// Note that src is used as is, not copied.
+  /// src is copied, so later changes to this object do not affect it.
   ///
   /// (ja) このオブジェクトを辞書から復元します。
-  /// srcはコピーされずにそのまま利用されることに注意してください。
+  /// srcはコピーされるため、復元後にこのオブジェクトを変更してもsrcは変わりません。
   ///
   /// * [src] : A dictionary made with toDict of this class.
   Collection.fromDict(Map<String, dynamic> src) {
-    _data = (src["data"] as List).cast<Map<String, dynamic>>();
+    _data = UtilNonFinite.decodeItems(src["data"]);
     _serialNum = src.containsKey("serialNum") ? src["serialNum"] : 0;
   }
 
@@ -96,7 +98,7 @@ class Collection extends CloneableFile {
     return {
       "className": className,
       "version": version,
-      "data": (UtilCopy.jsonableDeepCopy(_data) as List)
+      "data": (UtilNonFinite.encode(_data) as List)
           .cast<Map<String, dynamic>>(),
       "serialNum": _serialNum,
     };
@@ -104,7 +106,10 @@ class Collection extends CloneableFile {
 
   @override
   Collection clone() {
-    return Collection.fromDict(toDict());
+    return Collection.fromData(
+      (UtilCopy.jsonableDeepCopy(_data) as List).cast<Map<String, dynamic>>(),
+      _serialNum,
+    );
   }
 
   /// (en) Returns the stored contents as a reference list.
@@ -180,7 +185,12 @@ class Collection extends CloneableFile {
   /// (ja) 登録済みのコールバックを実行します。
   void notifyListeners() {
     if (!_isTransactionMode) {
-      for (final cb in listeners) {
+      // リスナーの中で登録や解除ができるように、写しを処理する。
+      // 途中で解除されたものは呼ばず、途中で登録されたものは次の通知から呼ぶ。
+      final currentListeners = [...listeners];
+      final currentNamedListeners = [...namedListeners.entries];
+      for (final cb in currentListeners) {
+        if (!listeners.contains(cb)) continue;
         try {
           cb();
         } catch (e, stack) {
@@ -188,9 +198,10 @@ class Collection extends CloneableFile {
         }
       }
 
-      for (final namedCb in namedListeners.values) {
+      for (final entry in currentNamedListeners) {
+        if (namedListeners[entry.key] != entry.value) continue;
         try {
-          namedCb();
+          entry.value();
         } catch (e, stack) {
           _logger.severe("Callback in namedListeners failed", e, stack);
         }
@@ -450,12 +461,13 @@ class Collection extends CloneableFile {
     }
     final int hitCount = r.length;
     // ソートやページングのオプション
-    r = _sortPagingLimit(q, r);
+    final page = _sortPagingLimit(q, r);
+    if (page == null) return _positionNotFound<T>(q);
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(r) as List)
+      result: (UtilCopy.jsonableDeepCopy(page) as List)
           .cast<Map<String, dynamic>>(),
       dbLength: _data.length,
       updateCount: 0,
@@ -464,20 +476,19 @@ class Collection extends CloneableFile {
   }
 
   /// (en) Sorting, paging, and limits are applied before returning the result.
+  /// Returns null if the position of the page cannot be determined.
   ///
   /// (ja) ソートとページング、リミットをそれぞれ適用して返します。
+  /// ページの位置を決められない場合は null を返します。
   ///
   /// * [q] : The query.
   /// * [preR] : Pre result.
-  List<Map<String, dynamic>> _sortPagingLimit(
+  List<Map<String, dynamic>>? _sortPagingLimit(
     Query q,
     List<Map<String, dynamic>> preR,
   ) {
-    List<Map<String, dynamic>> r = preR;
-    r = _applySort(q, r);
-    r = _applyGetPosition(q, r);
-    r = _applyLimit(q, r);
-    return r;
+    final r = UtilPaging.applyPosition(q, _applySort(q, preR));
+    return r == null ? null : _applyLimit(q, r);
   }
 
   /// (en) Apply sort.
@@ -500,47 +511,23 @@ class Collection extends CloneableFile {
     return r;
   }
 
-  /// (en) Applies offset, startAfter, and endBefore.
-  /// The priority of offset, startAfter,
-  /// and endBefore is "offset > startAfter > endBefore".
+  /// (en) Returns the result used when the position of the page
+  /// cannot be determined.
   ///
-  /// (ja) offset、startAfter、endBeforeを適用します。
-  /// offset、startAfter、endBeforeの優先度は、offset > startAfter > endBeforeです。
+  /// (ja) ページの位置を決められない場合の結果を返します。
   ///
   /// * [q] : The query.
-  /// * [preR] : Pre result.
-  List<Map<String, dynamic>> _applyGetPosition(
-    Query q,
-    List<Map<String, dynamic>> preR,
-  ) {
-    List<Map<String, dynamic>> r = preR;
-    if (q.offset != null) {
-      if (q.offset! > 0) {
-        r = r.skip(q.offset!).toList();
-      }
-    } else {
-      if (q.startAfter != null) {
-        final equality = const DeepCollectionEquality();
-        final index = r.indexWhere(
-          (item) => equality.equals(item, q.startAfter),
-        );
-        if (index != -1 && index + 1 < r.length) {
-          r = r.sublist(index + 1);
-        } else if (index != -1 && index + 1 >= r.length) {
-          r = [];
-        }
-      } else if (q.endBefore != null) {
-        final equality = const DeepCollectionEquality();
-        final index = r.indexWhere(
-          (item) => equality.equals(item, q.endBefore),
-        );
-        if (index != -1) {
-          r = r.sublist(0, index);
-        }
-      }
-    }
-    return r;
-  }
+  QueryResult<T> _positionNotFound<T>(Query q) => QueryResult<T>(
+    isSuccess: false,
+    target: q.target,
+    type: q.type,
+    result: [],
+    dbLength: _data.length,
+    updateCount: 0,
+    hitCount: 0,
+    errorMessage:
+        'The item of ${q.startAfter != null ? 'startAfter' : 'endBefore'} was not found',
+  );
 
   /// (en)Applies a limit. Behavior is as follows:
   /// - Normal: Return limit items from the beginning.
@@ -610,12 +597,13 @@ class Collection extends CloneableFile {
     r.addAll(_data);
     final int hitCount = r.length;
     // ソートやページングのオプション
-    r = _sortPagingLimit(q, r);
+    final page = _sortPagingLimit(q, r);
+    if (page == null) return _positionNotFound<T>(q);
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(r) as List)
+      result: (UtilCopy.jsonableDeepCopy(page) as List)
           .cast<Map<String, dynamic>>(),
       dbLength: _data.length,
       updateCount: 0,
@@ -655,7 +643,7 @@ class Collection extends CloneableFile {
         }
       }
     }
-    notifyListeners();
+    if (_data.isNotEmpty) notifyListeners();
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
@@ -712,7 +700,7 @@ class Collection extends CloneableFile {
         r.add(item);
       }
     }
-    notifyListeners();
+    if (_data.isNotEmpty) notifyListeners();
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,

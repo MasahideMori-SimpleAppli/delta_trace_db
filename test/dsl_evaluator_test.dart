@@ -139,4 +139,95 @@ void main() {
       );
     });
   });
+
+  // 以下は Python版と同じ結果になる。
+  dynamic merge(
+    Map<String, dynamic> base,
+    Map<String, dynamic> source,
+    String expression,
+  ) {
+    final db = DeltaTraceDatabase();
+    db.executeQuery(
+      RawQueryBuilder.add(target: 'b', rawAddData: [base]).build(),
+    );
+    db.executeQuery(
+      RawQueryBuilder.add(target: 's', rawAddData: [source]).build(),
+    );
+    final r = db.executeQuery(
+      QueryBuilder.merge(
+        mergeQueryParams: MergeQueryParams(
+          base: 'b',
+          source: ['s'],
+          relationKey: 'k',
+          sourceKeys: ['k'],
+          output: 'o',
+          dslTmp: {'r': expression},
+        ),
+      ).build(),
+    );
+    return r.isSuccess ? db.collection('o').raw[0]['r'] : 'failed';
+  }
+
+  test('merge expressions', () {
+    for (final (expression, expected) in [
+      ('[base.k, 0.v]', 'failed'),
+      ('base.k,0.v', 'failed'),
+      ('[str(a, b)]', ['a, b']),
+      ('[popped.0[k,v]]', [{}]),
+      ('int(0x10)', 16),
+      ('int(1_0)', 'failed'),
+      ('int(５)', 'failed'),
+      ('float(1.5)', 1.5),
+      ('float(inf)', 'failed'),
+      ('-1.v', 'failed'),
+      ('1.v', 'failed'),
+    ]) {
+      expect(
+        merge({'k': 1}, {'k': 1, 'v': 2}, expression),
+        expected,
+        reason: expression,
+      );
+    }
+  });
+
+  test('merge without a matching source item', () {
+    for (final (expression, expected) in [
+      ('0', null),
+      ('0.v', null),
+      ('popped.0[v]', null),
+      ('[0]', [null]),
+    ]) {
+      expect(
+        merge({'k': 1}, {'k': 2, 'v': 2}, expression),
+        expected,
+        reason: expression,
+      );
+    }
+  });
+
+  test('merge relation keys', () {
+    for (final (a, b, matched) in [
+      (true, 1, false),
+      ([1], [1], true),
+      ([1], [true], false),
+      ({'x': 1}, {'x': 1}, true),
+      (1, 1.0, true),
+      (
+        {
+          'x': [1, true],
+        },
+        {
+          'x': [1.0, true],
+        },
+        true,
+      ),
+      (double.nan, double.nan, false),
+      ('1', 1, false),
+    ]) {
+      expect(
+        merge({'k': a}, {'k': b, 'v': 'hit'}, '0.v'),
+        matched ? 'hit' : null,
+      );
+    }
+  });
 }

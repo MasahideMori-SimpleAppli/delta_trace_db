@@ -193,4 +193,34 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  // Python版と同じ結果になる。
+  test('datetime_ compare value of other types', () {
+    const t = EnumValueType.datetime_;
+    final item = {'d': '2025-01-01T00:00:00Z'};
+    for (final (value, expected) in [
+      ('2025-01-01T00:00:00Z', [true, false, true]),
+      ('2025-01-01T09:00:00+09:00', [true, false, true]),
+      ('2024-12-31T00:00:00Z', [false, true, true]),
+      ('2025-01-01', [false, false, false]),
+      ('2025-02-29', [false, false, false]),
+      ('x', [false, false, false]),
+      (null, [false, false, false]),
+      (5, [false, false, false]),
+    ]) {
+      final nodes = <QueryNode>[
+        FieldEquals('d', value, vType: t),
+        FieldNotEquals('d', value, vType: t),
+        FieldGreaterThanOrEqual('d', value, vType: t),
+      ];
+      expect([for (final n in nodes) n.evaluate(item)], expected);
+      // JSON を通しても結果は変わらない。
+      expect([
+        for (final n in nodes) QueryNode.fromDict(n.toDict()).evaluate(item),
+      ], expected);
+    }
+    // 4桁に収まらない年の DateTime も、JSON を通して使える。
+    final far = FieldLessThan('d', DateTime.utc(12025));
+    expect(QueryNode.fromDict(far.toDict()).evaluate(item), true);
+  });
 }

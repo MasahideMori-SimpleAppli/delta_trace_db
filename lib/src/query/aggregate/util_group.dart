@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_aggregate.dart';
 import 'package:delta_trace_db/src/query/util_date_time.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
@@ -51,7 +52,7 @@ class UtilGroup {
       final List<dynamic> values = [
         for (final AggregateGroupKey g in groupBy) _keyValue(item, g),
       ];
-      final String k = jsonEncode(values);
+      final String k = jsonEncode(UtilNonFinite.encode(values, strict: false));
       keys.putIfAbsent(k, () => values);
       groups.putIfAbsent(k, () => []).add(item);
     }

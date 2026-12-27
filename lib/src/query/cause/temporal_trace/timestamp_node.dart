@@ -1,6 +1,6 @@
 import 'package:file_state_manager/file_state_manager.dart';
 
-import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 
 /// (en) A node representing each checkpoint on the trajectory.
 /// This will contain individual data for each point,
@@ -43,7 +43,7 @@ class TimestampNode extends CloneableFile {
     return TimestampNode(
       timestamp: DateTime.parse(src["timestamp"]),
       location: src["location"],
-      context: src["context"] as Map<String, dynamic>,
+      context: UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>,
     );
   }
 
@@ -59,7 +59,7 @@ class TimestampNode extends CloneableFile {
       "version": version,
       "timestamp": timestamp.toUtc().toIso8601String(),
       "location": location,
-      "context": UtilCopy.jsonableDeepCopy(context),
+      "context": UtilNonFinite.encode(context),
     };
   }
 }

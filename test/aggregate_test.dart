@@ -190,6 +190,14 @@ void main() {
         field: "price",
         vType: EnumValueType.decimal_,
       ),
+      // scale is limited to 1000.
+      Aggregation(
+        EnumAggregateType.mean_,
+        field: "price",
+        vType: EnumValueType.decimal_,
+        scale: 1001,
+        rounding: EnumRoundingMode.halfUp,
+      ),
       // Unsupported vType.
       Aggregation(
         EnumAggregateType.sum_,

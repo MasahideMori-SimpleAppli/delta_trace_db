@@ -1,4 +1,5 @@
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:delta_trace_db/src/query/util_compare.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 import 'package:delta_trace_db/src/query/util_date_time.dart';
@@ -18,10 +19,12 @@ import 'package:delta_trace_db/src/query/util_portable_numeric.dart';
   int? naiveUtcOffsetMinutes,
 ) {
   final NaiveOrUtc? d = UtilDateTime.tryParse(fValue.toString());
-  if (d == null || value is! DateTime) {
+  final NaiveOrUtc? v = value is DateTime
+      ? UtilDateTime.fromDateTime(value)
+      : UtilDateTime.tryParse(value.toString());
+  if (d == null || v == null) {
     throw const FormatException("Invalid date-time.");
   }
-  final NaiveOrUtc v = UtilDateTime.fromDateTime(value);
   if (naiveUtcOffsetMinutes != null) {
     return (
       UtilDateTime.toUtc(d, naiveUtcOffsetMinutes),
@@ -90,8 +93,8 @@ class FieldEquals extends QueryNode {
     return FieldEquals(
       src['field'],
       t == EnumValueType.datetime_
-          ? DateTime.parse(src['value'])
-          : src['value'],
+          ? UtilDateTime.toDateTimeIfPossible(src['value'])
+          : UtilNonFinite.decode(src['value']),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -116,7 +119,8 @@ class FieldEquals extends QueryNode {
         case EnumValueType.floatEpsilon12_:
           final double a = double.parse(fValue.toString());
           final double b = double.parse(value.toString());
-          return (a - b).abs() < 1e-12;
+          // Infinity 同士の差は NaN になるため、先に同じ値か調べる。
+          return a == b || (a - b).abs() < 1e-12;
         case EnumValueType.boolean_:
           return bool.parse(fValue.toString().toLowerCase()) ==
               bool.parse(value.toString().toLowerCase());
@@ -140,7 +144,10 @@ class FieldEquals extends QueryNode {
     'field': field,
     'value': value is DateTime
         ? (value as DateTime).toIso8601String()
-        : UtilPortableNumeric.toSerializable(value),
+        : UtilNonFinite.encode(
+            UtilPortableNumeric.toSerializable(value),
+            strict: false,
+          ),
     'vType': vType.name,
     'naiveUtcOffsetMinutes': naiveUtcOffsetMinutes,
     'version': '3',
@@ -201,8 +208,8 @@ class FieldNotEquals extends QueryNode {
     return FieldNotEquals(
       src['field'],
       t == EnumValueType.datetime_
-          ? DateTime.parse(src['value'])
-          : src['value'],
+          ? UtilDateTime.toDateTimeIfPossible(src['value'])
+          : UtilNonFinite.decode(src['value']),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -227,7 +234,7 @@ class FieldNotEquals extends QueryNode {
         case EnumValueType.floatEpsilon12_:
           final double a = double.parse(fValue.toString());
           final double b = double.parse(value.toString());
-          return (a - b).abs() >= 1e-12;
+          return a != b && !((a - b).abs() < 1e-12);
         case EnumValueType.boolean_:
           return bool.parse(fValue.toString().toLowerCase()) !=
               bool.parse(value.toString().toLowerCase());
@@ -251,7 +258,10 @@ class FieldNotEquals extends QueryNode {
     'field': field,
     'value': value is DateTime
         ? (value as DateTime).toIso8601String()
-        : UtilPortableNumeric.toSerializable(value),
+        : UtilNonFinite.encode(
+            UtilPortableNumeric.toSerializable(value),
+            strict: false,
+          ),
     'vType': vType.name,
     'naiveUtcOffsetMinutes': naiveUtcOffsetMinutes,
     'version': '3',
@@ -316,8 +326,8 @@ class FieldGreaterThan extends QueryNode {
     return FieldGreaterThan(
       src['field'],
       t == EnumValueType.datetime_
-          ? DateTime.parse(src['value'])
-          : src['value'],
+          ? UtilDateTime.toDateTimeIfPossible(src['value'])
+          : UtilNonFinite.decode(src['value']),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -370,7 +380,10 @@ class FieldGreaterThan extends QueryNode {
     'field': field,
     'value': value is DateTime
         ? (value as DateTime).toIso8601String()
-        : UtilPortableNumeric.toSerializable(value),
+        : UtilNonFinite.encode(
+            UtilPortableNumeric.toSerializable(value),
+            strict: false,
+          ),
     'vType': vType.name,
     'naiveUtcOffsetMinutes': naiveUtcOffsetMinutes,
     'version': '3',
@@ -435,8 +448,8 @@ class FieldLessThan extends QueryNode {
     return FieldLessThan(
       src['field'],
       t == EnumValueType.datetime_
-          ? DateTime.parse(src['value'])
-          : src['value'],
+          ? UtilDateTime.toDateTimeIfPossible(src['value'])
+          : UtilNonFinite.decode(src['value']),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -489,7 +502,10 @@ class FieldLessThan extends QueryNode {
     'field': field,
     'value': value is DateTime
         ? (value as DateTime).toIso8601String()
-        : UtilPortableNumeric.toSerializable(value),
+        : UtilNonFinite.encode(
+            UtilPortableNumeric.toSerializable(value),
+            strict: false,
+          ),
     'vType': vType.name,
     'naiveUtcOffsetMinutes': naiveUtcOffsetMinutes,
     'version': '3',
@@ -554,8 +570,8 @@ class FieldGreaterThanOrEqual extends QueryNode {
     return FieldGreaterThanOrEqual(
       src['field'],
       t == EnumValueType.datetime_
-          ? DateTime.parse(src['value'])
-          : src['value'],
+          ? UtilDateTime.toDateTimeIfPossible(src['value'])
+          : UtilNonFinite.decode(src['value']),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -578,7 +594,7 @@ class FieldGreaterThanOrEqual extends QueryNode {
         case EnumValueType.floatEpsilon12_:
           final a = double.parse(fValue.toString());
           final b = double.parse(value.toString());
-          return (a - b) >= -1e-12; // a >= b（誤差付き）
+          return a == b || (a - b) >= -1e-12; // a >= b（誤差付き）
         case EnumValueType.decimal_:
         case EnumValueType.rational_:
           return UtilPortableNumeric.compare(fValue, value, vType) >= 0;
@@ -608,7 +624,10 @@ class FieldGreaterThanOrEqual extends QueryNode {
     'field': field,
     'value': value is DateTime
         ? (value as DateTime).toIso8601String()
-        : UtilPortableNumeric.toSerializable(value),
+        : UtilNonFinite.encode(
+            UtilPortableNumeric.toSerializable(value),
+            strict: false,
+          ),
     'vType': vType.name,
     'naiveUtcOffsetMinutes': naiveUtcOffsetMinutes,
     'version': '3',
@@ -673,8 +692,8 @@ class FieldLessThanOrEqual extends QueryNode {
     return FieldLessThanOrEqual(
       src['field'],
       t == EnumValueType.datetime_
-          ? DateTime.parse(src['value'])
-          : src['value'],
+          ? UtilDateTime.toDateTimeIfPossible(src['value'])
+          : UtilNonFinite.decode(src['value']),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -697,7 +716,7 @@ class FieldLessThanOrEqual extends QueryNode {
         case EnumValueType.floatEpsilon12_:
           final a = double.parse(fValue.toString());
           final b = double.parse(value.toString());
-          return (b - a) >= -1e-12; // a <= b（誤差を含めて）
+          return a == b || (b - a) >= -1e-12; // a <= b（誤差を含めて）
         case EnumValueType.decimal_:
         case EnumValueType.rational_:
           return UtilPortableNumeric.compare(fValue, value, vType) <= 0;
@@ -727,7 +746,10 @@ class FieldLessThanOrEqual extends QueryNode {
     'field': field,
     'value': value is DateTime
         ? (value as DateTime).toIso8601String()
-        : UtilPortableNumeric.toSerializable(value),
+        : UtilNonFinite.encode(
+            UtilPortableNumeric.toSerializable(value),
+            strict: false,
+          ),
     'vType': vType.name,
     'naiveUtcOffsetMinutes': naiveUtcOffsetMinutes,
     'version': '3',
@@ -795,7 +817,7 @@ class FieldContains extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldContains.fromDict(Map<String, dynamic> src) {
-    return FieldContains(src['field'], src['value']);
+    return FieldContains(src['field'], UtilNonFinite.decode(src['value']));
   }
 
   @override
@@ -810,7 +832,7 @@ class FieldContains extends QueryNode {
   Map<String, dynamic> toDict() => {
     'type': EnumNodeType.contains_.name,
     'field': field,
-    'value': value,
+    'value': UtilNonFinite.encode(value, strict: false),
     'version': '1',
   };
 }
@@ -836,7 +858,10 @@ class FieldIn extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldIn.fromDict(Map<String, dynamic> src) {
-    return FieldIn(src['field'], List.from(src['values']));
+    return FieldIn(
+      src['field'],
+      List.from(UtilNonFinite.decode(src['values'])),
+    );
   }
 
   @override
@@ -847,7 +872,7 @@ class FieldIn extends QueryNode {
   Map<String, dynamic> toDict() => {
     'type': EnumNodeType.in_.name,
     'field': field,
-    'values': values,
+    'values': UtilNonFinite.encode(values, strict: false),
     'version': '1',
   };
 }
@@ -873,7 +898,10 @@ class FieldNotIn extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldNotIn.fromDict(Map<String, dynamic> src) {
-    return FieldNotIn(src['field'], List.from(src['values']));
+    return FieldNotIn(
+      src['field'],
+      List.from(UtilNonFinite.decode(src['values'])),
+    );
   }
 
   @override
@@ -884,7 +912,7 @@ class FieldNotIn extends QueryNode {
   Map<String, dynamic> toDict() => {
     'type': EnumNodeType.notIn_.name,
     'field': field,
-    'values': values,
+    'values': UtilNonFinite.encode(values, strict: false),
     'version': '2',
   };
 }

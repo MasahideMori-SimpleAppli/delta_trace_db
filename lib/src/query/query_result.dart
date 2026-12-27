@@ -1,4 +1,5 @@
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 
 /// (en) This class stores the query results and additional information from
 /// the database.
@@ -73,7 +74,7 @@ class QueryResult<T> extends QueryExecutionResult {
       isSuccess: src["isSuccess"],
       target: src.containsKey("target") ? src["target"] : "",
       type: EnumQueryType.values.byName(src["type"]),
-      result: (src["result"] as List).cast<Map<String, dynamic>>(),
+      result: UtilNonFinite.decodeItems(src["result"]),
       dbLength: src["dbLength"],
       updateCount: src["updateCount"],
       hitCount: src["hitCount"],
@@ -110,7 +111,7 @@ class QueryResult<T> extends QueryExecutionResult {
       "isSuccess": isSuccess,
       "target": target,
       "type": type.name,
-      "result": (UtilCopy.jsonableDeepCopy(result) as List)
+      "result": (UtilNonFinite.encode(result) as List)
           .cast<Map<String, dynamic>>(),
       "dbLength": dbLength,
       "updateCount": updateCount,

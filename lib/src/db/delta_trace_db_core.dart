@@ -1,6 +1,8 @@
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
+import 'package:delta_trace_db/src/query/util_field.dart';
+import 'package:delta_trace_db/src/dsl/merge_source_index.dart';
 
 final Logger _logger = Logger('delta_trace_db.db.delta_trace_db_core');
 
@@ -23,10 +25,10 @@ class DeltaTraceDatabase extends CloneableFile {
   DeltaTraceDatabase() : _collections = {};
 
   /// (en) Restore the database from JSON.
-  /// Note that src is used as is, not copied.
+  /// src is copied, so later changes to the database do not affect it.
   ///
   /// (ja) データベースをJSONから復元します。
-  /// srcはコピーされずにそのまま利用されることに注意してください。
+  /// srcはコピーされるため、復元後にデータベースを変更してもsrcは変わりません。
   ///
   /// * [src] : A dictionary made with toDict of this class.
   ///
@@ -239,8 +241,7 @@ class DeltaTraceDatabase extends CloneableFile {
   /// * [name] : If you registered with a name when you added Listener,
   /// you must unregister with the same name.
   void removeListener(String target, void Function() cb, {String? name}) {
-    Collection col = collection(target);
-    col.removeListener(cb, name: name);
+    findCollection(target)?.removeListener(cb, name: name);
   }
 
   /// (en) Executes a query of any type.
@@ -590,7 +591,8 @@ class DeltaTraceDatabase extends CloneableFile {
       }
       // 必要なものについてはコールバックを実行する。
       for (String key in needCallbackCollections) {
-        collection(key).notifyListeners();
+        // リスナーの中で削除されたコレクションは作り直さない。
+        findCollection(key)?.notifyListeners();
       }
       return TransactionQueryResult(isSuccess: true, results: rq);
     } catch (e, stack) {
@@ -756,23 +758,23 @@ class DeltaTraceDatabase extends CloneableFile {
       final List<Map<String, dynamic>> baseCollection = findCollection(
         mqp.base,
       )!.raw;
-      final List<List<Map<String, dynamic>>> sourceCollections = [];
-      for (String sourceName in mqp.source) {
-        sourceCollections.add(findCollection(sourceName)!.raw);
-      }
+      final List<MergeSourceIndex> sources = [
+        for (int i = 0; i < mqp.source.length; i++)
+          MergeSourceIndex(
+            findCollection(mqp.source[i])!.raw,
+            mqp.sourceKeys[i],
+          ),
+      ];
       // テンプレートの構造に沿ってDSLで値を代入していく。
       for (final baseItem in baseCollection) {
-        final List<Map<String, dynamic>> matchedSources =
-            UtilDslEvaluator.resolveSourceItems(
-              baseItem,
-              sourceCollections,
-              mqp.relationKey,
-              mqp.sourceKeys,
-            );
+        final dynamic v = UtilField.getNestedFieldValue(
+          baseItem,
+          mqp.relationKey,
+        );
         final Map<String, dynamic> newRow = UtilDslEvaluator.run(
           mqp.dslTmp,
           baseItem,
-          matchedSources,
+          [for (final s in sources) s.find(v)],
         );
         newData.add(newRow);
       }

@@ -149,75 +149,99 @@ DeltaTraceDB では、各コレクションが「クラスのリスト」に相�
 テストコードは以下にあります。
 ```
 test/speed_test.dart
+test/speed_queries_test.dart
 ```
 
 また、以下は Ryzen 5 3500 の PC（Dart SDK 3.14.0）で実施した実際の結果です。
 ```text
 speed test for 100000 records
 start add
-end add: 210 ms
+end add: 191 ms
 start getAll (with object convert)
-end getAll: 1311 ms
+end getAll: 1213 ms
 returnsLength:100000
 start save (with json string convert)
-end save: 345 ms
+end save: 347 ms
 start load (with json string convert)
-end load: 243 ms
+end load: 372 ms
 start search (with object convert)
-end search: 1523 ms
+end search: 1329 ms
 returnsLength:100000
 start search paging, half limit pre search (with object convert)
-end search paging: 823 ms
+end search paging: 786 ms
 returnsLength:50000
 start search paging by obj (with object convert)
-end search paging by obj: 894 ms
+end search paging by obj: 806 ms
 returnsLength:50000
 start search paging by offset (with object convert)
-end search paging by offset: 820 ms
+end search paging by offset: 750 ms
 returnsLength:50000
 start searchOne, the last index object search (with object convert)
 end searchOne: 11 ms
 returnsLength:1
 start update at half index and last index object
-end update: 24 ms
+end update: 30 ms
 start updateOne of half index object
-end updateOne: 8 ms
+end updateOne: 6 ms
 start conformToTemplate
-end conformToTemplate: 70 ms
+end conformToTemplate: 68 ms
 start delete half object (with object convert)
-end delete: 762 ms
+end delete: 677 ms
 returnsLength:50000
 start deleteOne for last object (with object convert)
-end deleteOne: 5 ms
+end deleteOne: 6 ms
 returnsLength:1
 start add with serialKey
-end add with serialKey: 72 ms
+end add with serialKey: 70 ms
 addedCount:100000
 aggregate speed test for 100000 records
 start aggregate count_ with condition
-end aggregate count_ with condition: 33 ms
+end aggregate count_ with condition: 22 ms
 result:{count_: 50000}
 start aggregate sum_, min_, max_, mean_ (floatStrict_, number values)
-end aggregate sum_, min_, max_, mean_ (floatStrict_, number values): 148 ms
+end aggregate sum_, min_, max_, mean_ (floatStrict_, number values): 100 ms
 result:{sum_score: 2499975000.0, min_score: 0.0, max_score: 49999.5, mean_score: 24999.75}
 start aggregate sum_, min_, max_, mean_ (decimal_, string values)
-end aggregate sum_, min_, max_, mean_ (decimal_, string values): 642 ms
+end aggregate sum_, min_, max_, mean_ (decimal_, string values): 602 ms
 result:{sum_price: 49999500.00, min_price: 0.00, max_price: 999.99, mean_price: 500.00}
 start aggregate sum_, min_, max_, mean_ (rational_, string values)
-end aggregate sum_, min_, max_, mean_ (rational_, string values): 1641 ms
+end aggregate sum_, min_, max_, mean_ (rational_, string values): 1659 ms
 result:{sum_price: 49999500, min_price: 0, max_price: 99999/100, mean_price: 99999/200}
 start getAll with SingleSort (decimal_, reversed)
-end getAll with SingleSort (decimal_, reversed): 4738 ms
+end getAll with SingleSort (decimal_, reversed): 3746 ms
 result:{status: cancel, price: 999.99, score: 49999.5, customer: C199, date: 2026-11-26T10:30:00}
 start aggregate count_, sum_ grouped by customer
-end aggregate count_, sum_ grouped by customer: 136 ms
+end aggregate count_, sum_ grouped by customer: 128 ms
 result:{customer: C013, count_: 500, sum_score: 12478250.0}
 start aggregate count_, sum_ grouped by month of date-time strings
-end aggregate count_, sum_ grouped by month of date-time strings: 402 ms
+end aggregate count_, sum_ grouped by month of date-time strings: 405 ms
 result:{date: 2026-10, count_: 4464, sum_score: 210039012.0}
 start getAll with SingleSort (datetime_)
-end getAll with SingleSort (datetime_): 9981 ms
+end getAll with SingleSort (datetime_): 8143 ms
 result:{status: paid, price: 0.00, score: 0.0, customer: C000, date: 2025-01-01T00:00:00}
+query speed test for 100000 records
+search FieldEquals: 18 ms
+search FieldContains: 22 ms
+search FieldMatchesRegex: 55 ms
+search FieldEquals (string_): 10 ms
+search FieldGreaterThanOrEqual (floatEpsilon12_): 46 ms
+search FieldGreaterThanOrEqual (datetime_): 311 ms
+getAll limit 100: 2 ms
+getAll with MultiSort, limit 100: 477 ms
+getAll with SingleSort and startAfter, limit 100: 331 ms
+getAll with SingleSort and startAfter (updated item), limit 100: 380 ms
+aggregate count_ with join, grouped by a joined field: 244 ms
+merge: 266 ms
+copyCollection: 131 ms
+add with skipDuplicateKeys (all duplicates): 301 ms
+UtilCsv.fromItems: 734 ms
+addCsv: 498 ms
+getKeys: 70 ms
+mask: 20 ms
+renameField: 19 ms
+transaction with 2 updates: 216 ms
+add query to JSON: 278 ms
+add query from JSON: 300 ms
 ```
 
 `decimal_`、`rational_`、`datetime_` では比較のたびに値を変換するため、これらの型でのソートは数値のソートよりかなり遅くなります。
