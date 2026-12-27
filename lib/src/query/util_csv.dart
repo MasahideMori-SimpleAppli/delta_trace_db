@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
+
 /// (en) The kind of error found while reading a CSV file.
 ///
 /// (ja) CSV ファイルの読み込みで見つかったエラーの種類です。
@@ -99,8 +101,9 @@ class UtilCsv {
   /// strings as they are, bools as `true` / `false`, ints in decimal,
   /// doubles in plain notation without exponent (e.g. `10000000000000000.0`,
   /// `0.00001`, and `NaN`, `Infinity`, `-Infinity`), and maps and lists as
-  /// JSON without spaces, at any depth. The output is the same as the Python
-  /// version. Records end with CRLF, and only values that contain a comma,
+  /// JSON without spaces, at any depth. NaN and Infinity in a map or list are
+  /// written in the same form as in toDict of the database, e.g.
+  /// `{"$float":"NaN"}`. The output is the same as the Python version. Records end with CRLF, and only values that contain a comma,
   /// a double quote or a line break are enclosed in double quotes.
   /// With only one column, an empty value is written as `""`, so that it is
   /// not read as an empty line. No BOM is added.
@@ -110,7 +113,8 @@ class UtilCsv {
   /// 並べたものです。値は次のように書きます：null とキーが無い場合は空のセル、
   /// 文字列はそのまま、bool は `true` / `false`、int は10進数、double は指数を
   /// 使わない表記（例：`10000000000000000.0`、`0.00001`、及び `NaN`、`Infinity`、
-  /// `-Infinity`）、Map とリストは深さに関係なく空白無しの JSON。
+  /// `-Infinity`）、Map とリストは深さに関係なく空白無しの JSON。Map とリストの中の
+  /// NaN と無限大は、データベースの toDict と同じ形（例：`{"$float":"NaN"}`）で書きます。
   /// 出力は Python 版と同じです。各レコードは CRLF で終わり、カンマ、
   /// ダブルクォート、改行を含む値だけをダブルクォートで囲みます。
   /// 列が1つだけの場合、空の値は空行と読まれないように `""` と書きます。
@@ -119,7 +123,7 @@ class UtilCsv {
   /// * [items] : The items to convert.
   ///
   /// Throws [ArgumentError] if a value cannot be converted, such as
-  /// a DateTime, or NaN in a map or list.
+  /// a DateTime.
   static String fromItems(List<Map<String, dynamic>> items) {
     final columns = <String>{for (final item in items) ...item.keys};
     if (columns.isEmpty) return '';
@@ -149,7 +153,7 @@ class UtilCsv {
     if (value is double) return _plainDouble(value);
     if (value is Map || value is List) {
       try {
-        return jsonEncode(value);
+        return jsonEncode(UtilNonFinite.encode(value, strict: false));
       } on JsonUnsupportedObjectError {
         throw ArgumentError('A map or list value cannot be converted to JSON.');
       }

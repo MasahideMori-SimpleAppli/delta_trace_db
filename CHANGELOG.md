@@ -1,3 +1,8 @@
+## 0.10.1 (2026-12-28)
+
+* `UtilCsv.fromItems`: `NaN` and `Infinity` in a map or list are now written in the same form as in the saved database,
+  e.g. `{"$float":"NaN"}`. Previously, one such value made the whole conversion fail.
+
 ## 0.10.0 (2026-12-28)
 
 Conditions that use `datetime_` with a string as the compare value can now match items that they did not match before,

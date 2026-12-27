@@ -62,11 +62,18 @@ void main() {
     };
     cases.forEach((v, expected) => expect(cellOf(v), expected, reason: '$v'));
     expect(cellOf(double.nan), "NaN");
+    // Map とリストの中は、データベースの toDict と同じ形。
+    expect(
+      cellOf({
+        "a": [1.5, double.nan, double.negativeInfinity],
+      }),
+      r'"{""a"":[1.5,{""$float"":""NaN""},{""$float"":""-Infinity""}]}"',
+    );
   });
 
   test('fromItems throws for values that cannot be converted', () {
     expect(() => cellOf(DateTime.utc(2026)), throwsArgumentError);
-    expect(() => cellOf({"a": double.nan}), throwsArgumentError);
+    expect(() => cellOf({"a": DateTime.utc(2026)}), throwsArgumentError);
   });
 
   test('fromItems returns an empty text without columns', () {
