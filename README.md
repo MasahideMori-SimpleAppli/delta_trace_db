@@ -276,8 +276,11 @@ The focus will instead be on improving usability and developing surrounding tool
 
 ## Notes
 
-This package is designed for single-threaded environments.  
-When using parallel processing without shared memory, additional mechanisms such as message passing are required.
+One database can be shared by multiple threads. Queries and transactions are protected by a lock and run one at a time,
+so using more threads does not make them faster.  
+Do not access the contents directly (e.g. `db.collection("users").raw`) while other threads use the database.  
+Processes do not share memory, so each process has its own database. To share data between processes,
+additional mechanisms such as message passing are required.
 
 ### Value conversion (vType)
 

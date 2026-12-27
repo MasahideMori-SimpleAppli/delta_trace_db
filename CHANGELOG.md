@@ -41,6 +41,7 @@ so check such conditions before updating, especially those of `update` and `dele
 * `aggregate`: `scale` of `mean_` must now be 1000 or less, because a huge value could block a server for a long time.
 * Added the saving of `NaN` and infinite values to the documentation site and the Agent Skills.
 * Added speed tests of more queries, and updated the results in the README.
+* Corrected the documentation of threads: one database can be shared by multiple threads (since version 0.0.30).
 * Improved the documentation of permissions: the permissions of queries such as `update` and `delete` also allow reading.
   Also added a warning about `FieldMatchesRegex` in queries from untrusted users.
 * Improved the documentation of conditions: patterns of `FieldMatchesRegex` that give different results in Dart and Python.
