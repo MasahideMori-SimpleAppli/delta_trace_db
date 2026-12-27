@@ -5,6 +5,7 @@ from file_state_manager import CloneableFile
 from file_state_manager.util_object_hash import UtilObjectHash
 
 from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.cause.enum_actor_type import EnumActorType
 from delta_trace_db.query.cause.permission import Permission
 
@@ -206,7 +207,7 @@ class Actor(CloneableFile):
             actor_type=EnumActorType[src["type"]],
             actor_id=src["id"],
             collection_permissions=collection_permissions,
-            context=src.get("context"),
+            context=UtilNonFinite.decode_map(src.get("context")),
             name=src.get("name"),
             email=src.get("email"),
             created_at=_parse_dt(src, "createdAt"),
@@ -236,7 +237,7 @@ class Actor(CloneableFile):
             "type": self.actor_type.name,
             "id": self.actor_id,
             "collectionPermissions": m_collection_permissions,
-            "context": UtilCopy.jsonable_deep_copy(self.context),
+            "context": UtilNonFinite.encode(self.context),
             "name": self.name,
             "email": self.email,
             "createdAt": _dt_to_utc_iso(self.created_at),

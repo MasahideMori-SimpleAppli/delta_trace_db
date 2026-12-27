@@ -5,10 +5,11 @@ from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.db.util_duplicate import UtilDuplicate
 from delta_trace_db.db.util_mask import UtilMask
+from delta_trace_db.db.util_non_finite import UtilNonFinite
+from delta_trace_db.db.util_paging import UtilPaging
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
-from delta_trace_db.query.util_compare import UtilCompare
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.aggregate.util_group import UtilGroup
 from delta_trace_db.query.aggregate.util_join import UtilJoin
@@ -86,10 +87,10 @@ class Collection(CloneableFile):
     def from_dict(cls, src: Dict[str, Any]) -> "Collection":
         """
         (en) Restore this object from the dictionary.
-        Note that src is used as is, not copied.
+        src is copied, so later changes to this object do not affect it.
 
         (ja) このオブジェクトを辞書から復元します。
-        srcはコピーされずにそのまま利用されることに注意してください。
+        srcはコピーされるため、復元後にこのオブジェクトを変更してもsrcは変わりません。
 
         Parameters
         ----------
@@ -97,7 +98,7 @@ class Collection(CloneableFile):
             A dictionary made with toDict of this class.
         """
         instance = cls()
-        instance._data = UtilCopy.jsonable_deep_copy(src.get("data", []))
+        instance._data = UtilNonFinite.decode_items(UtilCopy.jsonable_deep_copy(src.get("data", [])))
         instance._serial_num = src.get("serialNum", 0)
         return instance
 
@@ -106,13 +107,13 @@ class Collection(CloneableFile):
         return {
             "className": self.class_name,
             "version": self.version,
-            "data": UtilCopy.jsonable_deep_copy(self._data),
+            "data": UtilNonFinite.encode(self._data),
             "serialNum": self._serial_num
         }
 
     @override
     def clone(self) -> "Collection":
-        return Collection.from_dict(self.to_dict())
+        return Collection.from_data(UtilCopy.jsonable_deep_copy(self._data), self._serial_num)
 
     @property
     def raw(self) -> List[Dict[str, Any]]:
@@ -201,13 +202,21 @@ class Collection(CloneableFile):
         (ja) 登録済みのコールバックを実行します。
         """
         if not self._is_transaction_mode:
-            for cb in self.listeners:
+            # リスナーの中で登録や解除ができるように、写しを処理する。
+            # 途中で解除されたものは呼ばず、途中で登録されたものは次の通知から呼ぶ。
+            listeners = list(self.listeners)
+            named_listeners = list(self.named_listeners.items())
+            for cb in listeners:
+                if cb not in self.listeners:
+                    continue
                 try:
                     cb()
                 except Exception:
                     _logger.error("Callback in listeners failed", exc_info=True)
 
-            for name, named_cb in self.named_listeners.items():
+            for name, named_cb in named_listeners:
+                if self.named_listeners.get(name) != named_cb:
+                    continue
                 try:
                     named_cb()
                 except Exception:
@@ -396,6 +405,8 @@ class Collection(CloneableFile):
         hit_count = len(r)
         # ソートやページングのオプション
         r = self._sort_paging_limit(q=q, pre_r=r)
+        if r is None:
+            return self._position_not_found(q)
         return QueryResult(
             is_success=True,
             target=q.target,
@@ -406,11 +417,13 @@ class Collection(CloneableFile):
             hit_count=hit_count,
         )
 
-    def _sort_paging_limit(self, q: Query, pre_r: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _sort_paging_limit(self, q: Query, pre_r: List[Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
         """
         (en) Sorting, paging, and limits are applied before returning the result.
+        Returns None if the position of the page cannot be determined.
 
         (ja) ソートとページング、リミットをそれぞれ適用して返します。
+        ページの位置を決められない場合は None を返します。
 
         Parameters
         ----------
@@ -419,11 +432,8 @@ class Collection(CloneableFile):
         pre_r : List[Dict[str, Any]]
             Pre result.
         """
-        r = pre_r
-        r = self._apply_sort(q, r)
-        r = self._apply_get_position(q, r)
-        r = self._apply_limit(q, r)
-        return r
+        r = UtilPaging.apply_position(q, self._apply_sort(q, pre_r))
+        return None if r is None else self._apply_limit(q, r)
 
     def _apply_sort(self, q: Query, pre_r: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """
@@ -445,38 +455,19 @@ class Collection(CloneableFile):
             return sorted_list
         return r
 
-    def _apply_get_position(self, q: Query, pre_r: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _position_not_found(self, q: Query) -> QueryResult:
         """
-        (en) Applies offset, startAfter, and endBefore.
-        The priority of offset, startAfter,
-        and endBefore is "offset > startAfter > endBefore".
+        (en) Returns the result used when the position of the page cannot be determined.
 
-        (ja) offset、startAfter、endBeforeを適用します。
-        offset、startAfter、endBeforeの優先度は、offset > startAfter > endBeforeです。
+        (ja) ページの位置を決められない場合の結果を返します。
 
         Parameters
         ----------
         q: Query
             The query.
-        pre_r : List[Dict[str, Any]]
-            Pre result.
         """
-        r = pre_r
-        if q.offset is not None:
-            if q.offset > 0:
-                r = r[q.offset:]
-        else:
-            if q.start_after is not None:
-                for i, item in enumerate(r):
-                    if UtilCompare.equals(item, q.start_after):
-                        r = r[i + 1:]
-                        break
-            elif q.end_before is not None:
-                for i, item in enumerate(r):
-                    if UtilCompare.equals(item, q.end_before):
-                        r = r[:i]
-                        break
-        return r
+        name = "startAfter" if q.start_after is not None else "endBefore"
+        return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0, f"The item of {name} was not found")
 
     def _apply_limit(self, q: Query, pre_r: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """
@@ -502,8 +493,10 @@ class Collection(CloneableFile):
         r = pre_r
         if q.limit is None:
             return r
+        if q.limit < 0:
+            raise ValueError("limit must be 0 or greater.")
         if q.offset is None and q.start_after is None and q.end_before is not None:
-            return r[-q.limit:] if len(r) > q.limit else r
+            return r[max(len(r) - q.limit, 0):]
         return r[:q.limit]
 
     def search_one(self, q: Query) -> QueryResult:
@@ -554,11 +547,12 @@ class Collection(CloneableFile):
         q: Query
             The query.
         """
-        r = UtilCopy.jsonable_deep_copy(self._data)
-        hit_count = len(r)
         # ソートやページングのオプション
-        r = self._sort_paging_limit(q=q, pre_r=r)
-        return QueryResult(True, q.target, q.type, r, len(self._data), 0, hit_count)
+        r = self._sort_paging_limit(q=q, pre_r=self._data)
+        if r is None:
+            return self._position_not_found(q)
+        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), 0,
+                           len(self._data))
 
     def conform_to_template(self, q: Query) -> QueryResult:
         """
@@ -586,7 +580,8 @@ class Collection(CloneableFile):
             for k, v in template.items():
                 if k not in item:
                     item[k] = UtilCopy.jsonable_deep_copy(v)
-        self.notify_listeners()
+        if self._data:
+            self.notify_listeners()
         return QueryResult(True, q.target, q.type, [], len(self._data), len(self._data), len(self._data))
 
     def rename_field(self, q: Query) -> QueryResult:
@@ -619,7 +614,8 @@ class Collection(CloneableFile):
             update_count += 1
             if q.return_data:
                 r.append(item)
-        self.notify_listeners()
+        if self._data:
+            self.notify_listeners()
         return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), update_count,
                            update_count)
 

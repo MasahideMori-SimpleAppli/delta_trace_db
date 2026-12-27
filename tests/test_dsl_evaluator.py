@@ -1,6 +1,7 @@
 import pytest
 
-from delta_trace_db import UtilDslEvaluator
+from delta_trace_db import (DeltaTraceDatabase, MergeQueryParams, QueryBuilder, RawQueryBuilder,
+                            UtilDslEvaluator)
 
 
 @pytest.fixture
@@ -107,3 +108,46 @@ class TestUtilDslEvaluatorParse:
 
         with pytest.raises(ValueError):
             UtilDslEvaluator.parse("base.", base, source)
+
+
+def _merge(base, source, expression):
+    db = DeltaTraceDatabase()
+    db.execute_query(RawQueryBuilder.add(target="b", raw_add_data=[base]).build())
+    db.execute_query(RawQueryBuilder.add(target="s", raw_add_data=[source]).build())
+    r = db.execute_query(QueryBuilder.merge(merge_query_params=MergeQueryParams(
+        base="b", source=["s"], relation_key="k", source_keys=["k"], output="o",
+        dsl_tmp={"r": expression})).build())
+    return db.collection("o").raw[0]["r"] if r.is_success else "failed"
+
+
+@pytest.mark.parametrize("expression, expected", [
+    ("[base.k, 0.v]", "failed"),
+    ("base.k,0.v", "failed"),
+    ("[str(a, b)]", ["a, b"]),
+    ("[popped.0[k,v]]", [{}]),
+    ("int(0x10)", 16),
+    ("int(1_0)", "failed"),
+    ("int(５)", "failed"),
+    ("float(1.5)", 1.5),
+    ("float(inf)", "failed"),
+    ("-1.v", "failed"),
+    ("1.v", "failed"),
+])
+def test_merge_expressions(expression, expected):
+    """Dart版と同じ結果になる。"""
+    assert _merge({"k": 1}, {"k": 1, "v": 2}, expression) == expected
+
+
+@pytest.mark.parametrize("expression, expected", [
+    ("0", None), ("0.v", None), ("popped.0[v]", None), ("[0]", [None]),
+])
+def test_merge_without_matching_source(expression, expected):
+    assert _merge({"k": 1}, {"k": 2, "v": 2}, expression) == expected
+
+
+@pytest.mark.parametrize("a, b, matched", [
+    (True, 1, False), ([1], [1], True), ([1], [True], False), ({"x": 1}, {"x": 1}, True), (1, 1.0, True),
+    ({"x": [1, True]}, {"x": [1.0, True]}, True), (float("nan"), float("nan"), False), ("1", 1, False),
+])
+def test_merge_relation_keys(a, b, matched):
+    assert _merge({"k": a}, {"k": b, "v": "hit"}, "0.v") == ("hit" if matched else None)

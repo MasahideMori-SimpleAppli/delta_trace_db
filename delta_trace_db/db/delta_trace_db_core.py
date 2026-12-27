@@ -7,7 +7,9 @@ from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.db.delta_trace_db_collection import Collection
 from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.dsl.merge_source_index import MergeSourceIndex
 from delta_trace_db.dsl.util_dsl_evaluator import UtilDslEvaluator
+from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.cause.permission import Permission
 from delta_trace_db.query.enum_query_type import EnumQueryType
 from delta_trace_db.query.query import Query
@@ -44,10 +46,10 @@ class DeltaTraceDatabase(CloneableFile):
     def from_dict(cls, src: Dict[str, Any]) -> "DeltaTraceDatabase":
         """
         (en) Restore this object from the dictionary.
-        Note that src is used as is, not copied.
+        src is copied, so later changes to the database do not affect it.
 
         (ja) このオブジェクトを辞書から復元します。
-        srcはコピーされずにそのまま利用されることに注意してください。
+        srcはコピーされるため、復元後にデータベースを変更してもsrcは変わりません。
 
         Parameters
         ----------
@@ -317,7 +319,9 @@ class DeltaTraceDatabase(CloneableFile):
             If you registered with a name when you added Listener, you must unregister with the same name.
         """
         with self._lock:
-            self.collection(target).remove_listener(cb, name=name)
+            col = self.find_collection(target)
+            if col is not None:
+                col.remove_listener(cb, name=name)
 
     def execute_query_object(self, query: Any,
                              collection_permissions: Optional[Dict[str, Permission]] = None) -> QueryExecutionResult:
@@ -617,13 +621,20 @@ class DeltaTraceDatabase(CloneableFile):
                 if any(not r.is_success for r in results):
                     return self._rollback_collections(buff=buff, non_exist_targets=non_exist_targets)
 
-                # commit: notify listeners
+                # リスナーの中で別のトランザクションが実行されても通知が失われないように、
+                # 先に全てのコレクションのトランザクションモードを解除する。
+                need_callback_collections: List[str] = []
                 for key in buff.keys():
                     col = self.collection(key)
-                    need_callback = col.run_notify_listeners_in_transaction
+                    if col.run_notify_listeners_in_transaction:
+                        need_callback_collections.append(key)
                     col.change_transaction_mode(False)
-                    if need_callback:
-                        col.notify_listeners()
+                # commit: notify listeners
+                for key in need_callback_collections:
+                    # リスナーの中で削除されたコレクションは作り直さない。
+                    target_col = self.find_collection(key)
+                    if target_col is not None:
+                        target_col.notify_listeners()
                 return TransactionQueryResult(is_success=True, results=results)
             except Exception:
                 _logger.error("execute_transaction_query: Transaction failed", exc_info=True)
@@ -781,23 +792,15 @@ class DeltaTraceDatabase(CloneableFile):
             new_data = []
             # マージ元データ取得
             base_collection = self.find_collection(mqp.base).raw
-            source_collections = []
-            for source_name in mqp.source:
-                source_collections.append(
-                    self.find_collection(source_name).raw
-                )
+            sources = [MergeSourceIndex(self.find_collection(name).raw, key)
+                       for name, key in zip(mqp.source, mqp.source_keys)]
             # テンプレート構造に沿ってDSLを実行
             for base_item in base_collection:
-                matched_sources = UtilDslEvaluator.resolve_source_items(
-                    base_item,
-                    source_collections,
-                    mqp.relation_key,
-                    mqp.source_keys,
-                )
+                v = UtilField.get_nested_field_value(base_item, mqp.relation_key)
                 new_row = UtilDslEvaluator.run(
                     mqp.dsl_tmp,
                     base_item,
-                    matched_sources,
+                    [s.find(v) for s in sources],
                 )
                 new_data.append(new_row)
             # 新しいコレクションとして追加

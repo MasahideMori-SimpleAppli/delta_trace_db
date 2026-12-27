@@ -51,7 +51,7 @@ class Aggregation(CloneableFile):
             or "``count_``" for ``count_`` without a field.
         scale: Optional[int]
             Used only for ``mean_`` with ``decimal_``, and required for it.
-            The number of digits after the decimal point of the result.
+            The number of digits after the decimal point of the result (0 to 1000).
         rounding: Optional[EnumRoundingMode]
             Used only for ``mean_`` with ``decimal_``, and required for it.
             The rounding mode of the result.

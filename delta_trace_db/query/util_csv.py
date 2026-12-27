@@ -159,7 +159,7 @@ class UtilCsv:
         if isinstance(value, int):
             return str(value)
         if isinstance(value, float):
-            return UtilCsv._plain_float(value)
+            return UtilCsv.plain_float(value)
         if isinstance(value, (dict, list)):
             try:
                 return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -168,7 +168,7 @@ class UtilCsv:
         raise ValueError(f"Unsupported value type: {type(value).__name__}")
 
     @staticmethod
-    def _plain_float(value: float) -> str:
+    def plain_float(value: float) -> str:
         """
         (en) Returns a float in plain notation without exponent.
         The digits are the shortest ones that give the same float,

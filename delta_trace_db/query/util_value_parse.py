@@ -1,7 +1,10 @@
 # coding: utf-8
+import math
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Tuple
+
+from delta_trace_db.query.util_csv import UtilCsv
 
 _INT_PATTERN = re.compile(r"([+-]?)(?:0[xX]([0-9a-fA-F]+)|([0-9]+))")
 _FLOAT_PATTERN = re.compile(r"[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|Infinity|NaN)")
@@ -135,20 +138,34 @@ class UtilValueParse:
     def to_str(value: Any) -> str:
         """
         (en) Converts a value to a string, the same as value.toString() in the Dart version
-        for bool ("true" / "false") and None ("null").
+        (on the Dart VM), e.g. "true", "null", "NaN", "0.00001", "[a, 1.0]" and "{a: 1}".
 
-        (ja) 値を文字列に変換します。bool（"true" / "false"）と None（"null"）は、
-        Dart版の value.toString() と同じ表記になります。
+        (ja) 値を文字列に変換します。Dart版（Dart VM）の value.toString() と同じ表記になります。
+        例："true"、"null"、"NaN"、"0.00001"、"[a, 1.0]"、"{a: 1}"。
 
         Parameters
         ----------
         value: Any
             The conversion target.
         """
+        if isinstance(value, str):
+            return value
         if value is None:
             return "null"
         if isinstance(value, bool):
             return "true" if value else "false"
+        if isinstance(value, float):
+            s = repr(value)
+            if "e" not in s and math.isfinite(value):
+                return s
+            # Dart は、絶対値が 1e-6 以上 1e21 未満なら指数を使わない。
+            if not math.isfinite(value) or 1e-6 <= abs(value) < 1e21:
+                return UtilCsv.plain_float(value)
+            return s.replace("e-0", "e-")
+        if isinstance(value, (list, tuple)):
+            return f"[{', '.join(UtilValueParse.to_str(v) for v in value)}]"
+        if isinstance(value, dict):
+            return f"{{{', '.join(f'{UtilValueParse.to_str(k)}: {UtilValueParse.to_str(v)}' for k, v in value.items())}}}"
         return str(value)
 
     @staticmethod
@@ -267,7 +284,7 @@ class UtilValueParse:
         """
         d = UtilValueParse.parse_iso_datetime(str(f_value))
         if not isinstance(value, datetime):
-            raise ValueError("The compare value is not a datetime.")
+            value = UtilValueParse.parse_iso_datetime(str(value))
         if naive_utc_offset_minutes is not None:
             return (UtilValueParse.to_aware(d, naive_utc_offset_minutes),
                     UtilValueParse.to_aware(value, naive_utc_offset_minutes))

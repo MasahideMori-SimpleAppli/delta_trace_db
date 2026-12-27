@@ -171,8 +171,8 @@ class UtilAggregate:
             if a.type == EnumAggregateType.mean_ and is_decimal:
                 if a.scale is None or a.rounding is None:
                     raise ValueError("mean_ with decimal_ requires scale and rounding.")
-                if a.scale < 0:
-                    raise ValueError("scale must be 0 or more.")
+                if not 0 <= a.scale <= 1000:
+                    raise ValueError("scale must be from 0 to 1000.")
             total = PortableDecimal(0) if is_decimal else PortableRational(0)
             for v in values:
                 total = total + v

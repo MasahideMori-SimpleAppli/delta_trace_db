@@ -2,6 +2,7 @@
 from datetime import datetime
 from typing import Any, Optional, override
 import re
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.query_node import QueryNode
@@ -9,6 +10,45 @@ from delta_trace_db.query.util_compare import UtilCompare
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
 from delta_trace_db.query.util_value_parse import UtilValueParse
+
+
+def _to_serializable(value: Any) -> Any:
+    """
+    (en) Converts a compare value to a value that can be stored in JSON.
+
+    (ja) 比較値を、JSON に保存できる値に変換します。
+
+    Parameters
+    ----------
+    value: Any
+        The compare value.
+    """
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return UtilNonFinite.encode(UtilPortableNumeric.to_serializable(value), strict=False)
+
+
+def _from_serializable(value: Any, v_type: EnumValueType) -> Any:
+    """
+    (en) Restores a compare value from a value stored in JSON.
+    With ``datetime_``, a value that is not a valid date-time string is returned as it is.
+
+    (ja) JSON に保存された値から比較値を復元します。
+    ``datetime_`` の場合、日時として正しくない値はそのまま返します。
+
+    Parameters
+    ----------
+    value: Any
+        The stored value.
+    v_type: EnumValueType
+        The comparison type.
+    """
+    if v_type == EnumValueType.datetime_ and isinstance(value, str):
+        try:
+            return UtilValueParse.parse_iso_datetime(value)
+        except ValueError:
+            return value
+    return UtilNonFinite.decode(value)
 
 
 class FieldEquals(QueryNode):
@@ -55,7 +95,7 @@ class FieldEquals(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
-        val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
+        val = _from_serializable(src['value'], t)
         return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
@@ -73,7 +113,9 @@ class FieldEquals(QueryNode):
                 case EnumValueType.floatStrict_:
                     return UtilValueParse.to_float(f_value) == UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return abs(UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value)) < 1e-12
+                    a, b = UtilValueParse.to_float(f_value), UtilValueParse.to_float(self.value)
+                    # Infinity 同士の差は NaN になるため、先に同じ値か調べる。
+                    return a == b or abs(a - b) < 1e-12
                 case EnumValueType.boolean_:
                     return UtilValueParse.parse_bool(str(f_value)) == UtilValueParse.parse_bool(str(self.value))
                 case EnumValueType.decimal_ | EnumValueType.rational_:
@@ -87,7 +129,7 @@ class FieldEquals(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
+        val = _to_serializable(self.value)
         return {
             'type': EnumNodeType.equals_.name,
             'field': self.field,
@@ -142,7 +184,7 @@ class FieldNotEquals(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
-        val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
+        val = _from_serializable(src['value'], t)
         return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
@@ -160,7 +202,8 @@ class FieldNotEquals(QueryNode):
                 case EnumValueType.floatStrict_:
                     return UtilValueParse.to_float(f_value) != UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return abs(UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value)) >= 1e-12
+                    a, b = UtilValueParse.to_float(f_value), UtilValueParse.to_float(self.value)
+                    return a != b and not abs(a - b) < 1e-12
                 case EnumValueType.boolean_:
                     return UtilValueParse.parse_bool(str(f_value)) != UtilValueParse.parse_bool(str(self.value))
                 case EnumValueType.decimal_ | EnumValueType.rational_:
@@ -174,7 +217,7 @@ class FieldNotEquals(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
+        val = _to_serializable(self.value)
         return {
             'type': EnumNodeType.notEquals_.name,
             'field': self.field,
@@ -233,7 +276,7 @@ class FieldGreaterThan(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
-        val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
+        val = _from_serializable(src['value'], t)
         return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
@@ -267,7 +310,7 @@ class FieldGreaterThan(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
+        val = _to_serializable(self.value)
         return {
             'type': EnumNodeType.greaterThan_.name,
             'field': self.field,
@@ -326,7 +369,7 @@ class FieldLessThan(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
-        val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
+        val = _from_serializable(src['value'], t)
         return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
@@ -360,7 +403,7 @@ class FieldLessThan(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
+        val = _to_serializable(self.value)
         return {
             'type': EnumNodeType.lessThan_.name,
             'field': self.field,
@@ -419,7 +462,7 @@ class FieldGreaterThanOrEqual(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
-        val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
+        val = _from_serializable(src['value'], t)
         return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
@@ -437,7 +480,8 @@ class FieldGreaterThanOrEqual(QueryNode):
                 case EnumValueType.floatStrict_:
                     return UtilValueParse.to_float(f_value) >= UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return UtilValueParse.to_float(f_value) - UtilValueParse.to_float(self.value) >= -1e-12
+                    a, b = UtilValueParse.to_float(f_value), UtilValueParse.to_float(self.value)
+                    return a == b or a - b >= -1e-12
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) >= 0
                 case EnumValueType.string_:
@@ -453,7 +497,7 @@ class FieldGreaterThanOrEqual(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
+        val = _to_serializable(self.value)
         return {
             'type': EnumNodeType.greaterThanOrEqual_.name,
             'field': self.field,
@@ -512,7 +556,7 @@ class FieldLessThanOrEqual(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = EnumValueType[src['vType']]
-        val = datetime.fromisoformat(src['value']) if t == EnumValueType.datetime_ else src['value']
+        val = _from_serializable(src['value'], t)
         return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
@@ -530,7 +574,8 @@ class FieldLessThanOrEqual(QueryNode):
                 case EnumValueType.floatStrict_:
                     return UtilValueParse.to_float(f_value) <= UtilValueParse.to_float(self.value)
                 case EnumValueType.floatEpsilon12_:
-                    return UtilValueParse.to_float(self.value) - UtilValueParse.to_float(f_value) >= -1e-12
+                    a, b = UtilValueParse.to_float(f_value), UtilValueParse.to_float(self.value)
+                    return a == b or b - a >= -1e-12
                 case EnumValueType.decimal_ | EnumValueType.rational_:
                     return UtilPortableNumeric.compare(f_value, self.value, self.v_type) <= 0
                 case EnumValueType.string_:
@@ -546,7 +591,7 @@ class FieldLessThanOrEqual(QueryNode):
 
     @override
     def to_dict(self) -> dict:
-        val = self.value.isoformat() if isinstance(self.value, datetime) else UtilPortableNumeric.to_serializable(self.value)
+        val = _to_serializable(self.value)
         return {
             'type': EnumNodeType.lessThanOrEqual_.name,
             'field': self.field,
@@ -614,7 +659,7 @@ class FieldContains(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], src['value'])
+        return cls(src['field'], UtilNonFinite.decode(src['value']))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -630,7 +675,7 @@ class FieldContains(QueryNode):
         return {
             'type': EnumNodeType.contains_.name,
             'field': self.field,
-            'value': self.value,
+            'value': UtilNonFinite.encode(self.value, strict=False),
             'version': '1',
         }
 
@@ -654,7 +699,7 @@ class FieldIn(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], list(src['values']))
+        return cls(src['field'], list(UtilNonFinite.decode(src['values'])))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -665,7 +710,7 @@ class FieldIn(QueryNode):
         return {
             'type': EnumNodeType.in_.name,
             'field': self.field,
-            'values': self.values,
+            'values': UtilNonFinite.encode(self.values, strict=False),
             'version': '1',
         }
 
@@ -689,7 +734,7 @@ class FieldNotIn(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], list(src['values']))
+        return cls(src['field'], list(UtilNonFinite.decode(src['values'])))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -700,7 +745,7 @@ class FieldNotIn(QueryNode):
         return {
             'type': EnumNodeType.notIn_.name,
             'field': self.field,
-            'values': self.values,
+            'values': UtilNonFinite.encode(self.values, strict=False),
             'version': '2',
         }
 

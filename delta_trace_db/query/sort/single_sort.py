@@ -182,7 +182,8 @@ class SingleSort(AbstractSort):
             match self.v_type:
                 case EnumValueType.floatEpsilon12_:
                     diff = float(a_value) - float(b_value)
-                    if abs(diff) < 1e-12:
+                    # Infinity 同士の差は NaN になるため、先に同じ値か調べる。
+                    if a_value == b_value or abs(diff) < 1e-12:
                         result = 0
                     else:
                         result = -1 if diff < 0 else 1
@@ -195,7 +196,11 @@ class SingleSort(AbstractSort):
                         if type(a_value) != type(b_value):
                             raise Exception(
                                 'Incompatible types')
-                        result = (a_value > b_value) - (a_value < b_value)
+                        if a_value != a_value or b_value != b_value:
+                            # Dart版と同じく、NaN は Infinity より大きい値として扱う。
+                            result = (a_value != a_value) - (b_value != b_value)
+                        else:
+                            result = (a_value > b_value) - (a_value < b_value)
                     elif isinstance(a_value, datetime) and isinstance(b_value, datetime):
                         result = (a_value > b_value) - (a_value < b_value)
                     elif isinstance(a_value, (PortableDecimal, PortableRational)) and type(a_value) == type(b_value):

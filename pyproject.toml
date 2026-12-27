@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "delta_trace_db"
-version = "0.9.0"
+version = "0.10.0"
 description = "The NoSQL in-memory database with class-based functionality and detailed operation history tracking."
 readme = "README.md"
 license = "Apache-2.0"

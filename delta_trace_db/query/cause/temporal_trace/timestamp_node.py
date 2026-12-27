@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from typing import Dict, Any
 from file_state_manager.cloneable_file import CloneableFile
-from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 
 def to_utc_iso(dt: datetime) -> str:
     """
@@ -61,7 +61,7 @@ class TimestampNode(CloneableFile):
         return cls(
             timestamp=datetime.fromisoformat(src["timestamp"]),
             location=src["location"],
-            context=src.get("context", {}),
+            context=UtilNonFinite.decode_map(src.get("context", {})),
         )
 
     def clone(self):
@@ -73,5 +73,5 @@ class TimestampNode(CloneableFile):
             "version": self.version,
             "timestamp": to_utc_iso(dt=self.timestamp),
             "location": self.location,
-            "context": UtilCopy.jsonable_deep_copy(self.context),
+            "context": UtilNonFinite.encode(self.context),
         }

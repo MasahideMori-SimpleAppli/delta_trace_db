@@ -119,6 +119,9 @@ def test_errors():
         Aggregation(EnumAggregateType.sum_, field="qty", v_type=EnumValueType.decimal_),
         # mean_ with decimal_ requires scale and rounding.
         Aggregation(EnumAggregateType.mean_, field="price", v_type=EnumValueType.decimal_),
+        # scale is limited to 1000.
+        Aggregation(EnumAggregateType.mean_, field="price", v_type=EnumValueType.decimal_, scale=1001,
+                    rounding=EnumRoundingMode.halfUp),
         # Unsupported vType.
         Aggregation(EnumAggregateType.sum_, field="qty", v_type=EnumValueType.int_),
         # Field is required.

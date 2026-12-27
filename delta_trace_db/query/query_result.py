@@ -1,7 +1,7 @@
 # coding: utf-8
 from typing import List, Dict, Any, Callable, Optional, override
 
-from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.enum_query_type import EnumQueryType
 from delta_trace_db.query.query_execution_result import QueryExecutionResult
 
@@ -97,7 +97,7 @@ class QueryResult(QueryExecutionResult):
             is_success=src["isSuccess"],
             target=src.get("target", ""),
             type_=EnumQueryType[src["type"]],
-            result=list(src["result"]),
+            result=UtilNonFinite.decode_items(list(src["result"])),
             db_length=src["dbLength"],
             update_count=src["updateCount"],
             hit_count=src["hitCount"],
@@ -131,7 +131,7 @@ class QueryResult(QueryExecutionResult):
             "isSuccess": self.is_success,
             "target": self.target,
             "type": self.type.name,
-            "result": UtilCopy.jsonable_deep_copy(self.result),
+            "result": UtilNonFinite.encode(self.result),
             "dbLength": self.db_length,
             "updateCount": self.update_count,
             "hitCount": self.hit_count,

@@ -1,5 +1,7 @@
 from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.dsl.merge_source_index import MergeSourceIndex
 from delta_trace_db.query.util_field import UtilField
+from delta_trace_db.query.util_value_parse import UtilValueParse
 from typing import Any
 
 
@@ -27,6 +29,9 @@ class _DslObj:
         """
         if not s:
             raise ValueError("Empty DSL path")
+        # [base.a, 0.b] のような複数の式は使用できない。
+        if "," in s:
+            raise ValueError("Invalid DSL path")
         dot = s.find(".")
         if dot == -1:
             return _DslObj(s, None)
@@ -44,7 +49,7 @@ class UtilDslEvaluator:
     """
 
     @staticmethod
-    def run(template: Any, base: dict, source: list[dict]):
+    def run(template: Any, base: dict, source: list[dict | None]):
         """
         (en) It interprets templates written in DSL and merges collection data
         according to the template.
@@ -63,6 +68,7 @@ class UtilDslEvaluator:
         source: list[dict]
             A list of related items retrieved from each related collection.
             The index matches the MergeQueryParams.source.
+            The item is None if no related item was found.
         """
         # dict → 各 value を評価
         if isinstance(template, dict):
@@ -80,7 +86,7 @@ class UtilDslEvaluator:
         return template
 
     @staticmethod
-    def parse(dsl: str, base: dict, source: list[dict]):
+    def parse(dsl: str, base: dict, source: list[dict | None]):
         """
         (en) Interprets the DSL and transforms the data.
         This is used internally and should not normally be called externally.
@@ -97,6 +103,7 @@ class UtilDslEvaluator:
         source: list[dict]
             A list of related items retrieved from each related collection.
             The index matches the MergeQueryParams.source.
+            The item is None if no related item was found.
         """
         dsl = dsl.strip()
         # none / null
@@ -104,10 +111,10 @@ class UtilDslEvaluator:
             return None
         # int(n)
         if dsl.startswith("int(") and dsl.endswith(")"):
-            return int(dsl[4:-1])
+            return UtilValueParse.parse_int(dsl[4:-1])
         # float(n)
         if dsl.startswith("float(") and dsl.endswith(")"):
-            return float(dsl[6:-1])
+            return UtilValueParse.parse_float(dsl[6:-1])
         # bool(x)
         if dsl.startswith("bool(") and dsl.endswith(")"):
             v = dsl[5:-1]
@@ -132,11 +139,10 @@ class UtilDslEvaluator:
                 raise ValueError("Invalid DSL path")
             target_part = body[:bracket]
             paths_part = body[bracket + 1:]
-            result = UtilCopy.jsonable_deep_copy(
-                UtilDslEvaluator._get_target_collection(
-                    target_part, base, source
-                )
-            )
+            target = UtilDslEvaluator._get_target_collection(target_part, base, source)
+            if target is None:
+                return None
+            result = UtilCopy.jsonable_deep_copy(target)
             for raw in paths_part.split(","):
                 path = raw.strip()
                 if not path:
@@ -148,18 +154,23 @@ class UtilDslEvaluator:
         target = UtilDslEvaluator._get_target_collection(
             dsl_obj.target, base, source
         )
+        if target is None:
+            return None
         if dsl_obj.key_path is None:
             return UtilCopy.jsonable_deep_copy(target)
         return UtilCopy.jsonable_deep_copy(UtilField.get_nested_field_value(target, dsl_obj.key_path))
 
     @staticmethod
-    def _get_target_collection(target: str, base: dict, source: list[dict]) -> dict:
+    def _get_target_collection(target: str, base: dict, source: list[dict | None]) -> dict | None:
         """
-        DSLのターゲットとして指定されたコレクションを取得します。
+        DSLのターゲットとして指定されたアイテムを取得します。
+        対応するアイテムが見つからなかった場合は None を返します。
         """
         if target == "base":
             return base
-        index = int(target)
+        index = UtilValueParse.parse_int(target)
+        if index < 0:
+            raise IndexError("Invalid source index")
         return source[index]
 
     @staticmethod
@@ -184,11 +195,13 @@ class UtilDslEvaluator:
             base_item: dict,
             source_collections: list[list[dict]],
             relation_key: str,
-            source_keys: list[str]) -> list[dict]:
+            source_keys: list[str]) -> list[dict | None]:
         """
         (en) Interprets the relation to get the list of items to merge.
+        Items that were not found are None.
 
         (ja) リレーションを解釈してマージ対象のアイテムのリストを取得します。
+        見つからなかったアイテムは None になります。
 
         Parameters
         ----------
@@ -201,17 +214,5 @@ class UtilDslEvaluator:
         source_keys: list[str]
             Merge relation keys of sourceCollections.
         """
-        result: list[dict] = []
-        for i, collection in enumerate(source_collections):
-            source_key = source_keys[i]
-            base_value = UtilField.get_nested_field_value(map_=base_item, path=relation_key)
-            hit = None
-            if base_value is not None:
-                for item in collection:
-                    source_value = UtilField.get_nested_field_value(map_=item, path=source_key)
-                    if source_value == base_value:
-                        hit = item
-                        break
-            # 見つからなくても index を揃える
-            result.append(hit if hit is not None else {})
-        return result
+        value = UtilField.get_nested_field_value(base_item, relation_key)
+        return [MergeSourceIndex(items, key).find(value) for items, key in zip(source_collections, source_keys)]

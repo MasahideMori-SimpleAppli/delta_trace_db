@@ -1,7 +1,7 @@
 # coding: utf-8
 from typing import Optional, Dict, Any, override
 from file_state_manager.cloneable_file import CloneableFile
-from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.cause.actor import Actor
 from delta_trace_db.query.cause.temporal_trace.temporal_trace import TemporalTrace
 
@@ -75,7 +75,7 @@ class Cause(CloneableFile):
             what=src["what"],
             why=src["why"],
             from_=src["from"],
-            context=src.get("context"),
+            context=UtilNonFinite.decode_map(src.get("context")),
             confidence_score=float(src.get("confidenceScore", 1.0)),
         )
 
@@ -95,6 +95,6 @@ class Cause(CloneableFile):
             "what": self.what,
             "why": self.why,
             "from": self.from_,
-            "context": UtilCopy.jsonable_deep_copy(self.context),
+            "context": UtilNonFinite.encode(self.context),
             "confidenceScore": self.confidence_score,
         }

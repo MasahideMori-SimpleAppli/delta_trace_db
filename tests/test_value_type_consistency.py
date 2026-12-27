@@ -94,3 +94,22 @@ def test_naive_utc_offset_minutes_resolves_naive_datetimes():
         FieldEquals("v", UTC2025, naive_utc_offset_minutes=1440)
     with pytest.raises(ValueError):
         SingleSort(field="v", naive_utc_offset_minutes=-1440)
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("2025-01-01T00:00:00Z", [True, False, True]),
+    ("2025-01-01T09:00:00+09:00", [True, False, True]),
+    ("2024-12-31T00:00:00Z", [False, True, True]),
+    ("2025-01-01", [False, False, False]),
+    ("2025-02-29", [False, False, False]),
+    ("x", [False, False, False]),
+    (None, [False, False, False]),
+    (5, [False, False, False]),
+])
+def test_datetime_compare_value_of_other_types(value, expected):
+    """JSON を通しても結果は変わらない。Dart版と同じ結果になる。"""
+    item = {"d": "2025-01-01T00:00:00Z"}
+    nodes = [n("d", value, v_type=EnumValueType.datetime_)
+             for n in (FieldEquals, FieldNotEquals, FieldGreaterThanOrEqual)]
+    assert [n.evaluate(item) for n in nodes] == expected
+    assert [QueryNode.from_dict(n.to_dict()).evaluate(item) for n in nodes] == expected

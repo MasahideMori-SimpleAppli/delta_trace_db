@@ -191,6 +191,33 @@ def test_speed_crud():
     print(f"end search paging: {(dt2 - dt1).total_seconds() * 1000:.0f} ms")
     print(f"returnsLength: {len(r2_paging.result)}")
 
+    q2_paging_obj = QueryBuilder.search(
+        target='users',
+        query_node=FieldStartsWith("name", "sample"),
+        sort_obj=SingleSort(field='age'),
+        start_after=r2_paging.result[-1]
+    ).build()
+    print("start search paging by obj (with object convert)")
+    dt1 = datetime.now()
+    r2_obj: QueryResult = db.execute_query(q2_paging_obj)
+    _ = r2_obj.convert(User.from_dict)
+    dt2 = datetime.now()
+    print(f"end search paging by obj: {(dt2 - dt1).total_seconds() * 1000:.0f} ms")
+    print(f"returnsLength: {len(r2_obj.result)}")
+    q2_paging_offset = QueryBuilder.search(
+        target='users',
+        query_node=FieldStartsWith("name", "sample"),
+        sort_obj=SingleSort(field='age'),
+        offset=records_count // 2
+    ).build()
+    print("start search paging by offset (with object convert)")
+    dt1 = datetime.now()
+    r2_offset: QueryResult = db.execute_query(q2_paging_offset)
+    _ = r2_offset.convert(User.from_dict)
+    dt2 = datetime.now()
+    print(f"end search paging by offset: {(dt2 - dt1).total_seconds() * 1000:.0f} ms")
+    print(f"returnsLength: {len(r2_offset.result)}")
+
     # search one
     q2_one = QueryBuilder.search_one(
         target='users',

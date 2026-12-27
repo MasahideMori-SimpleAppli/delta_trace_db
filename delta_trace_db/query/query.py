@@ -5,7 +5,7 @@ from delta_trace_db.query.enum_query_type import EnumQueryType
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.cause.cause import Cause
-from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.aggregate.aggregation import Aggregation
 from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
@@ -88,7 +88,7 @@ class Query(CloneableFile):
             Used only with search or getAll types.
             If you pass in a serialized version of a search result
             object, the search will return results from the object before that one,
-            and any offset or startAfter specified will be ignored.
+            but it is ignored if offset or startAfter is specified.
             This does not work if there are multiple identical objects because it
             compares the object values, and is slightly slower than specifying an
             offset, but it works fine even if new objects are added during the search.
@@ -222,9 +222,9 @@ class Query(CloneableFile):
         return cls(
             target=src["target"],
             type_=EnumQueryType[src["type"]],
-            add_data=src.get("addData"),
-            override_data=src.get("overrideData"),
-            template=src.get("template"),
+            add_data=UtilNonFinite.decode_items(src.get("addData")),
+            override_data=UtilNonFinite.decode_map(src.get("overrideData")),
+            template=UtilNonFinite.decode_map(src.get("template")),
             query_node=QueryNode.from_dict(src["queryNode"])
             if src.get("queryNode")
             else None,
@@ -232,8 +232,8 @@ class Query(CloneableFile):
             if src.get("sortObj")
             else None,
             offset=src.get("offset"),
-            start_after=src.get("startAfter"),
-            end_before=src.get("endBefore"),
+            start_after=UtilNonFinite.decode_map(src.get("startAfter")),
+            end_before=UtilNonFinite.decode_map(src.get("endBefore")),
             rename_before=src.get("renameBefore"),
             rename_after=src.get("renameAfter"),
             limit=src.get("limit"),
@@ -255,7 +255,7 @@ class Query(CloneableFile):
             else None,
             copy_to=src.get("copyTo"),
             mask_fields=src.get("maskFields"),
-            mask_value=src.get("maskValue"),
+            mask_value=UtilNonFinite.decode(src.get("maskValue")),
             add_missing_fields=src.get("addMissingFields") is not False,
             skip_duplicate_keys=src.get("skipDuplicateKeys"),
         )
@@ -268,18 +268,18 @@ class Query(CloneableFile):
             "target": self.target,
             "type": self.type.name,
             "addData": (
-                [dict(UtilCopy.jsonable_deep_copy(d)) for d in self.add_data]
+                [dict(UtilNonFinite.encode(d)) for d in self.add_data]
                 if self.add_data is not None
                 else None
             ),
             "csvText": self.csv_text,
-            "overrideData": UtilCopy.jsonable_deep_copy(self.override_data),
-            "template": UtilCopy.jsonable_deep_copy(self.template),
+            "overrideData": UtilNonFinite.encode(self.override_data),
+            "template": UtilNonFinite.encode(self.template),
             "queryNode": self.query_node.to_dict() if self.query_node else None,
             "sortObj": self.sort_obj.to_dict() if self.sort_obj else None,
             "offset": self.offset,
-            "startAfter": UtilCopy.jsonable_deep_copy(self.start_after),
-            "endBefore": UtilCopy.jsonable_deep_copy(self.end_before),
+            "startAfter": UtilNonFinite.encode(self.start_after),
+            "endBefore": UtilNonFinite.encode(self.end_before),
             "renameBefore": self.rename_before,
             "renameAfter": self.rename_after,
             "limit": self.limit,
@@ -301,7 +301,7 @@ class Query(CloneableFile):
             "groupBy": [e.to_dict() for e in self.group_by] if self.group_by is not None else None,
             "copyTo": self.copy_to,
             "maskFields": list(self.mask_fields) if self.mask_fields is not None else None,
-            "maskValue": UtilCopy.jsonable_deep_copy(self.mask_value),
+            "maskValue": UtilNonFinite.encode(self.mask_value),
             "addMissingFields": self.add_missing_fields,
             "skipDuplicateKeys": list(self.skip_duplicate_keys) if self.skip_duplicate_keys is not None else None,
             "cause": self.cause.to_dict() if self.cause else None,

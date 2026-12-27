@@ -1,3 +1,53 @@
+## 0.10.0 (2026-12-28)
+
+Conditions that use `datetime_` with a string as the compare value can now match items that they did not match before,
+so check such conditions before updating, especially those of `update` and `delete` queries.
+
+* `datetime_`: the compare value can now be an ISO 8601 string. Previously, a string never matched, but the same query
+  matched after it was restored from JSON (e.g. on the server). An invalid value now never matches in both cases;
+  previously, restoring such a query from JSON raised an error.
+* `NaN`, `Infinity` and `-Infinity` can now be saved in valid JSON. `to_dict` of the database, queries and results converts
+  them to a dict such as `{"$float": "NaN"}`, and `from_dict` converts it back to a float. Previously, `json.dumps` wrote
+  them in a form that Dart and JavaScript cannot read. Data saved in that form can still be loaded, and other data is
+  saved in the same format as before.
+  Earlier versions read these values as dicts, so if you use them, update both the server and the apps.
+* `floatEpsilon12_`: an infinite value is now equal to itself in conditions and sorting, the same as with `floatStrict_`.
+  `FieldNotEquals` is now true for `NaN`.
+* `string_`, `stringIgnoreCase_`, `FieldStartsWith`, `FieldEndsWith` and `FieldMatchesRegex`: floats, lists and dicts are
+  now converted to the same strings as in the Dart version, e.g. `"NaN"` instead of `"nan"`, `"10000000000000000.0"` instead
+  of `"1e+16"`, and `"[a, null]"` instead of `"['a', None]"`. Ordinary floats such as `1.5` are not affected.
+* Fixed sorting with `auto_` returning a wrong order if the field contained `NaN`. `NaN` is now placed after `Infinity`,
+  the same as the Dart version.
+* Fixed listeners that add or remove a listener: the query returned a failed result although the data had been changed,
+  and the remaining listeners were not called. A listener removed during a notification is no longer called.
+* Fixed transactions executed in a listener: the notifications of the other collections changed by the outer transaction were lost.
+* Fixed `remove_listener` creating an empty collection if the collection did not exist. Also, a collection removed in a
+  listener during the notifications of a transaction is no longer recreated.
+* Fixed `renameField` and `conformToTemplate` notifying the listeners if the collection was empty.
+* Fixed `end_before` with `limit=0` returning all items of the range. A negative `limit` now fails, the same as the Dart version.
+* `getAll` with `limit` is now much faster on large collections, because only the returned items are copied.
+* `startAfter` and `endBefore`: if the specified item was updated or deleted, the position is now determined by its values
+  of the `sortObj` fields. Without `sortObj`, the query now fails. Previously, the parameter was ignored and the first or
+  last page was returned, so the same items could be read again and again. This also happened if the item contained `NaN`.
+* `merge`: an expression with several references such as `[base.a, 0.b]` now fails as documented, instead of saving `[None]`.
+  As a result, fields whose names contain a comma can no longer be referenced.
+* `merge`: `0` and `popped.0[a]` are now `None` as documented if no source item matches. Previously, they were an empty dict.
+* `merge`: `True` and `1` no longer match as relation keys, the same as in conditions and in the Dart version.
+* `merge`: `int()`, `float()` and source numbers now accept the same forms as the Dart version. For example, `int(0x10)` is 16,
+  and `int(1_0)`, `float(inf)` and `-1.a` fail.
+* `merge` is now much faster on large collections.
+* Loading a database and restoring queries from JSON are slower than before, because of the conversion of `NaN` and infinite
+  values (e.g. about 0.62 seconds instead of 0.45 for a database of 100,000 items).
+* `aggregate`: `scale` of `mean_` must now be 1000 or less, because a huge value could block a server for a long time.
+* Added the saving of `NaN` and infinite values to the documentation site and the Agent Skills.
+* Added speed tests of more queries, and updated the results in the README.
+* Improved the documentation of permissions: the permissions of queries such as `update` and `delete` also allow reading.
+  Also added a warning about `FieldMatchesRegex` in queries from untrusted users.
+* Improved the documentation of conditions: patterns of `FieldMatchesRegex` that give different results in Dart and Python.
+* Corrected the documentation of `renameField`, `conformToTemplate`, `endBefore` and sorting with `int_` / `boolean_`, which
+  differed from the actual behavior.
+* Improved the documentation of CSV import: columns whose names contain a dot must be renamed before use in conditions.
+
 ## 0.9.0 (2026-12-27)
 
 The results of some conditions have changed so that the Dart and Python versions give the same results. The items that an
