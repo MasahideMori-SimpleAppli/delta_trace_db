@@ -5,6 +5,8 @@ import re
 from enum import Enum
 from typing import Any, Dict, List, Tuple
 
+from delta_trace_db.db.util_non_finite import UtilNonFinite
+
 
 class EnumCsvErrorKind(Enum):
     """
@@ -104,7 +106,9 @@ class UtilCsv:
         strings as they are, bools as 'true' / 'false', ints in decimal,
         floats in plain notation without exponent (e.g. '10000000000000000.0',
         '0.00001', and 'NaN', 'Infinity', '-Infinity'), and dicts and lists as
-        JSON without spaces, at any depth. The output is the same as the Dart version.
+        JSON without spaces, at any depth. NaN and Infinity in a dict or list are
+        written in the same form as in to_dict of the database, e.g.
+        '{"$float":"NaN"}'. The output is the same as the Dart version.
         Records end with CRLF, and only values that contain a comma,
         a double quote or a line break are enclosed in double quotes.
         With only one column, an empty value is written as '""', so that it is
@@ -116,6 +120,8 @@ class UtilCsv:
         文字列はそのまま、bool は 'true' / 'false'、int は10進数、float は指数を
         使わない表記（例：'10000000000000000.0'、'0.00001'、及び 'NaN'、'Infinity'、
         '-Infinity'）、dict とリストは深さに関係なく空白無しの JSON。
+        dict とリストの中の NaN と無限大は、データベースの to_dict と同じ形
+        （例：'{"$float":"NaN"}'）で書きます。
         出力は Dart 版と同じです。各レコードは CRLF で終わり、カンマ、
         ダブルクォート、改行を含む値だけをダブルクォートで囲みます。
         列が1つだけの場合、空の値は空行と読まれないように '""' と書きます。
@@ -129,7 +135,7 @@ class UtilCsv:
         Raises
         ------
         ValueError
-            If a value cannot be converted, such as a datetime, or NaN in a dict or list.
+            If a value cannot be converted, such as a datetime.
         """
         columns = list(dict.fromkeys(k for item in items for k in item))
         if not columns:
@@ -162,8 +168,9 @@ class UtilCsv:
             return UtilCsv.plain_float(value)
         if isinstance(value, (dict, list)):
             try:
-                return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-            except (TypeError, ValueError):
+                return json.dumps(UtilNonFinite.encode(value, strict=False), ensure_ascii=False,
+                                  separators=(",", ":"), allow_nan=False)
+            except (TypeError, ValueError, RecursionError):
                 raise ValueError("A dict or list value cannot be converted to JSON.") from None
         raise ValueError(f"Unsupported value type: {type(value).__name__}")
 

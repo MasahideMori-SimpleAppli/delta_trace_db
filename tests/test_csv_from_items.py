@@ -60,13 +60,16 @@ def test_from_items_writes_floats_without_exponent():
     ]
     for v, expected in cases:
         assert cell_of(v) == expected, v
+    # dict とリストの中は、データベースの to_dict と同じ形。
+    assert cell_of({"a": [1.5, float("nan"), float("-inf")]}) \
+        == '"{""a"":[1.5,{""$float"":""NaN""},{""$float"":""-Infinity""}]}"'
 
 
 def test_from_items_raises_for_values_that_cannot_be_converted():
     with pytest.raises(ValueError):
         cell_of(datetime(2026, 1, 1, tzinfo=timezone.utc))
     with pytest.raises(ValueError):
-        cell_of({"a": float("nan")})
+        cell_of({"a": datetime(2026, 1, 1, tzinfo=timezone.utc)})
 
 
 def test_from_items_returns_an_empty_text_without_columns():
