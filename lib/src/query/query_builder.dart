@@ -46,6 +46,10 @@ class QueryBuilder {
   bool withWarnings = false;
   List<String>? resultFields;
   int? maxResultBytes;
+  List<FieldUpdate>? updates;
+  List<String>? matchKeys;
+  String? text;
+  List<String>? textFields;
   Cause? cause;
 
   /// (en) Adds an item to the specified collection.
@@ -819,6 +823,128 @@ class QueryBuilder {
   QueryBuilder.getSchema({this.target = "*", this.limit, this.cause})
     : type = EnumQueryType.getSchema;
 
+  /// (en) Changes parts of all items that match the condition, such as adding
+  /// to a number or a list, or writing one nested field. Everything else in the
+  /// items stays as it is. If a change cannot be applied to one of the items
+  /// (e.g. append_ to a number), the query fails and nothing is changed.
+  /// Unlike update, it can also remove fields (remove_), so it needs the patch
+  /// permission.
+  ///
+  /// (ja) 条件に合う全ての要素の、一部だけを変更します。数への加算、リストへの追加、
+  /// ネストした項目1つの書き換えなどができ、他の部分は変わりません。1件でも変更できないものが
+  /// あれば（数値への append_ など）、クエリは失敗し、何も変わりません。
+  /// update と違って項目を消すこともできるため（remove_）、patch の権限が必要です。
+  ///
+  /// * [target] : The collection name in DB.
+  /// * [queryNode] : The condition of the items to change.
+  /// * [updates] : The changes, applied in order.
+  /// * [returnData] : If true, return the changed objs.
+  /// * [mustAffectAtLeastOne] : If true, the operation will be marked as
+  /// failed if it affects 0 objects.
+  /// * [cause] : Optional metadata for auditing or logging.
+  QueryBuilder.patch({
+    required this.target,
+    required QueryNode this.queryNode,
+    required List<FieldUpdate> this.updates,
+    this.returnData = false,
+    this.mustAffectAtLeastOne = true,
+    this.cause,
+  }) : type = EnumQueryType.patch;
+
+  /// (en) The same as [QueryBuilder.patch], but only the first item that
+  /// matches is changed.
+  ///
+  /// (ja) [QueryBuilder.patch] と同じですが、条件に合う最初の1件だけを変更します。
+  ///
+  /// * [target] : The collection name in DB.
+  /// * [queryNode] : The condition of the item to change.
+  /// * [updates] : The changes, applied in order.
+  /// * [returnData] : If true, return the changed objs.
+  /// * [mustAffectAtLeastOne] : If true, the operation will be marked as
+  /// failed if it affects 0 objects.
+  /// * [cause] : Optional metadata for auditing or logging.
+  QueryBuilder.patchOne({
+    required this.target,
+    required QueryNode this.queryNode,
+    required List<FieldUpdate> this.updates,
+    this.returnData = false,
+    this.mustAffectAtLeastOne = true,
+    this.cause,
+  }) : type = EnumQueryType.patchOne;
+
+  /// (en) For each item, if there is an item whose values of all [matchKeys]
+  /// are equal, its fields are overwritten with those of the given item
+  /// (the [serialKey] is kept). Otherwise, the item is added.
+  /// In the result, hitCount is the number of the existing items that match the
+  /// [matchKeys] (all of them are overwritten), and updateCount is that of the
+  /// written items, so updateCount - hitCount is that of the added items.
+  /// A map in a field is replaced as a whole. To change only a part of it, use
+  /// [QueryBuilder.patch]. The query fails and
+  /// changes nothing if a match key is missing, null or NaN, or if two or more
+  /// items already have the same keys.
+  ///
+  /// (ja) 要素ごとに、[matchKeys] の値が全て等しい要素があれば、渡した項目で上書きします
+  /// （[serialKey] は変えません）。無ければ追加します。結果の hitCount は [matchKeys] が
+  /// 一致した既存の要素の数（全て上書きされます）、updateCount は書き込んだ数で、
+  /// updateCount - hitCount が追加した数です。項目の値がマップの場合は、丸ごと置き換わります。
+  /// 一部だけを変えるには、[QueryBuilder.patch] を使ってください。[matchKeys] の項目が無いか、null か NaN の
+  /// 場合と、合う要素が既に2件以上ある場合は失敗し、何も変わりません。
+  ///
+  /// * [target] : The collection name in DB.
+  /// * [addData] : The items to write.
+  /// * [matchKeys] : The keys that identify an item.
+  /// Nested fields can be specified with ".".
+  /// * [serialKey] : If not null, a unique serial number is assigned to this key
+  /// of the added items.
+  /// * [returnData] : If true, return the changed objs.
+  /// * [mustAffectAtLeastOne] : If true, the operation will be marked as
+  /// failed if it affects 0 objects.
+  /// * [cause] : Optional metadata for auditing or logging.
+  QueryBuilder.upsert({
+    required this.target,
+    required List<CloneableFile> this.addData,
+    required List<String> this.matchKeys,
+    this.serialKey,
+    this.returnData = false,
+    this.mustAffectAtLeastOne = true,
+    this.cause,
+  }) : type = EnumQueryType.upsert;
+
+  /// (en) Searches by words, and returns the closest items first.
+  /// Upper and lower case, full and half width, and hiragana and katakana are
+  /// not distinguished. Not all of the words have to be found, and rare words
+  /// count more. QueryResult.scores has a value of up to 1.0 for each item.
+  /// All items are scanned. It compares characters, not meanings, so "京都" also
+  /// finds "東京都".
+  ///
+  /// (ja) 言葉で探し、近い順に返します。大文字と小文字、全角と半角、ひらがなとカタカナは
+  /// 区別しません。全ての言葉が無くても見つかり、珍しい言葉ほど重く数えます。
+  /// QueryResult.scores に、要素ごとの点（最大 1.0）が入ります。全ての要素を走査します。
+  /// 意味ではなく文字を比べるため、「京都」で「東京都」も見つかります。
+  ///
+  /// * [target] : The collection name in DB.
+  /// * [text] : The words to look for. A sentence can also be used.
+  /// Words with the same meaning can be joined with "|", such as "undo|cancel".
+  /// * [textFields] : The fields to look in. If null, all strings in the items
+  /// are used, including nested ones.
+  /// * [queryNode] : Only the items that match this condition are searched.
+  /// * [sortObj] : The order of the items with the same score.
+  /// If null, items with shorter texts come first.
+  /// * [offset] : The number of items to skip.
+  /// * [limit] : The maximum number of items to return.
+  /// hitCount is the number without this limit.
+  /// * [cause] : Optional metadata for auditing or logging.
+  QueryBuilder.searchText({
+    required this.target,
+    required String this.text,
+    this.textFields,
+    this.queryNode,
+    this.sortObj,
+    this.offset,
+    this.limit,
+    this.cause,
+  }) : type = EnumQueryType.searchText;
+
   /// (en) This method can be used if you want to change only the search position.
   ///
   /// (ja) 検索位置だけを変更したい場合に利用できるメソッドです。
@@ -953,6 +1079,10 @@ class QueryBuilder {
       withWarnings: withWarnings,
       resultFields: resultFields,
       maxResultBytes: maxResultBytes,
+      updates: updates,
+      matchKeys: matchKeys,
+      text: text,
+      textFields: textFields,
       cause: cause,
     );
   }

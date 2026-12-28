@@ -23,8 +23,10 @@ class UtilQuery {
       } else {
         throw ArgumentError("Unsupported query class");
       }
-    } on QueryFormatError {
-      rethrow;
+    } on ArgumentError {
+      rethrow; // QueryFormatError も含む。理由をそのまま伝える。
+    } on Exception catch (e) {
+      throw ArgumentError("$e".replaceFirst(RegExp("^Exception: "), ""));
     } catch (e) {
       throw ArgumentError("Unsupported object");
     }
@@ -55,6 +57,12 @@ class UtilQuery {
         "renameAfter": q.renameAfter,
       },
       EnumQueryType.mask => {"maskFields": q.maskFields},
+      EnumQueryType.patch || EnumQueryType.patchOne => {
+        "queryNode": q.queryNode,
+        "updates": q.updates,
+      },
+      EnumQueryType.upsert => {"addData": q.addData, "matchKeys": q.matchKeys},
+      EnumQueryType.searchText => {"text": q.text},
       _ => {},
     };
     final missing = [

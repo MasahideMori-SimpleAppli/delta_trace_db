@@ -18,6 +18,7 @@ class QueryResult<T> extends QueryExecutionResult {
   List<Map<String, dynamic>>? warnings;
   bool isTruncated;
   int? nextOffset;
+  List<double>? scores;
 
   /// * [isSuccess] : A flag indicating whether the operation was successful.
   /// This also changes depending on the value of the optional argument
@@ -45,7 +46,11 @@ class QueryResult<T> extends QueryExecutionResult {
   ///   - For "getKeys": The list contains one map, {"keys": [field names]}.
   ///   - For "getSchema": The list contains one map for each collection.
   ///   See QueryBuilder.getSchema.
-  ///   Note: For add/update/delete/mask, the list is only populated if the
+  ///   - For "patch" and "patchOne": The list contains updated objects.
+  ///   - For "upsert": The list contains overwritten and added objects.
+  ///   - For "searchText": The list contains matched objects,
+  ///   the closest one first.
+  ///   Note: For add/update/delete/mask/patch/upsert, the list is only populated if the
   ///   query option [returnData] is set to true.
   /// * [dbLength] : DB side item length.
   /// This is The total number of items in the collection.
@@ -56,7 +61,9 @@ class QueryResult<T> extends QueryExecutionResult {
   /// if the target collection already exists, the result will be 1.
   /// if a non-existent collection is specified the result will be 0.
   /// When issuing a copyCollection query, the result will be 1 if copied.
+  /// For upsert, this is the number of overwritten and added items.
   /// * [hitCount] : The total number of items searched.
+  /// For upsert, this is the number of overwritten items.
   /// * [errorMessage] : A message that is added only if an error occurs.
   /// * [warnings] : The probable mistakes in the query, or null if there is
   /// none. Only added if withWarnings of the query is true, except for
@@ -64,7 +71,10 @@ class QueryResult<T> extends QueryExecutionResult {
   /// * [isTruncated] : If true, some items were left out because of
   /// maxResultBytes of the query.
   /// * [nextOffset] : The offset to get the items that follow, or null if there
-  /// is none. Only added if maxResultBytes of a search or getAll query is set.
+  /// is none. Only added if maxResultBytes of a search, getAll or searchText
+  /// query is set.
+  /// * [scores] : How close each item of [result] is, only for searchText.
+  /// 1.0 if everything was found.
   QueryResult({
     required super.isSuccess,
     required this.target,
@@ -77,6 +87,7 @@ class QueryResult<T> extends QueryExecutionResult {
     this.warnings,
     this.isTruncated = false,
     this.nextOffset,
+    this.scores,
   });
 
   /// (en) Restore this object from the dictionary.
@@ -97,6 +108,9 @@ class QueryResult<T> extends QueryExecutionResult {
       warnings: (src["warnings"] as List?)?.cast<Map<String, dynamic>>(),
       isTruncated: src["isTruncated"] == true,
       nextOffset: src["nextOffset"],
+      scores: (src["scores"] as List?)
+          ?.map((e) => (e as num).toDouble())
+          .toList(),
     );
   }
 
@@ -138,6 +152,7 @@ class QueryResult<T> extends QueryExecutionResult {
       "warnings": UtilNonFinite.encode(warnings),
       "isTruncated": isTruncated,
       "nextOffset": nextOffset,
+      "scores": scores == null ? null : [...scores!],
     };
   }
 
@@ -151,6 +166,7 @@ class QueryResult<T> extends QueryExecutionResult {
     "hitCount": hitCount,
     if (updateCount != 0) "updateCount": updateCount,
     if (result.isNotEmpty) "result": UtilNonFinite.encode(result),
+    if (scores?.isNotEmpty ?? false) "scores": [...scores!],
     "errorMessage": ?errorMessage,
     if (warnings?.isNotEmpty ?? false)
       "warnings": [for (final w in warnings!) w["message"]],

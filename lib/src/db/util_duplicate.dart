@@ -45,6 +45,73 @@ class UtilDuplicate {
     ];
   }
 
+  /// (en) For the upsert query. For each item, returns the index of the existing
+  /// item whose values of all keys are equal, and that of the first earlier item
+  /// in [items] that has the same values. The second return value is an error
+  /// message if they cannot be decided.
+  ///
+  /// (ja) upsert クエリ用です。要素ごとに、全てのキーの値が等しい既存の要素の位置と、
+  /// [items] の中で先にある、同じ値を持つ最初の要素の位置を返します。
+  /// 決められない場合は、2つ目の戻り値がエラーの文になります。
+  ///
+  /// * [items] : The items to write.
+  /// * [existing] : The items that already exist.
+  /// * [keys] : The keys to compare. Nested fields can be specified with ".".
+  static (List<(int?, int?)>, String?) findSame(
+    List<Map<String, dynamic>> items,
+    List<Map<String, dynamic>> existing,
+    List<String> keys,
+  ) {
+    final first = HashMap<List<dynamic>, int>(
+      equals: _equality.equals,
+      hashCode: _equality.hash,
+    );
+    final List<List<dynamic>> values = [];
+    for (int i = 0; i < items.length; i++) {
+      final v = _keyValues(items[i], keys);
+      if (v == null || _hasNaN(v)) {
+        return (
+          [],
+          "addData[$i] must have a value for all of the matchKeys "
+              "(${keys.join(", ")}).",
+        );
+      }
+      values.add(v);
+      first.putIfAbsent(v, () => i);
+    }
+    final Map<int, int> found = {};
+    for (int n = 0; n < existing.length; n++) {
+      final v = _keyValues(existing[n], keys);
+      final int? i = v == null ? null : first[v];
+      if (i == null) continue;
+      if (found.containsKey(i)) {
+        return (
+          [],
+          "Two or more items match the matchKeys of addData[$i]. "
+              "Delete the duplicates first, or use other matchKeys.",
+        );
+      }
+      found[i] = n;
+    }
+    return (
+      [
+        for (int i = 0; i < values.length; i++)
+          (
+            found[first[values[i]]],
+            first[values[i]] == i ? null : first[values[i]],
+          ),
+      ],
+      null,
+    );
+  }
+
+  static bool _hasNaN(dynamic value) => switch (value) {
+    num() => value.isNaN,
+    Map() => value.values.any(_hasNaN),
+    Iterable() => value.any(_hasNaN),
+    _ => false,
+  };
+
   /// (en) Returns the values of the keys, or null if one is missing or null.
   ///
   /// (ja) キーの値を返します。ない、または null のキーがあれば null を返します。

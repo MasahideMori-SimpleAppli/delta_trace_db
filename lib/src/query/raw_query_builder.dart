@@ -659,6 +659,57 @@ class RawQueryBuilder extends QueryBuilder {
   RawQueryBuilder.getSchema({super.target = "*", super.limit, super.cause})
     : super.getSchema();
 
+  /// (en) See QueryBuilder.patch.
+  ///
+  /// (ja) QueryBuilder.patch を参照してください。
+  RawQueryBuilder.patch({
+    required super.target,
+    required super.queryNode,
+    required super.updates,
+    super.returnData,
+    super.mustAffectAtLeastOne,
+    super.cause,
+  }) : super.patch();
+
+  /// (en) See QueryBuilder.patchOne.
+  ///
+  /// (ja) QueryBuilder.patchOne を参照してください。
+  RawQueryBuilder.patchOne({
+    required super.target,
+    required super.queryNode,
+    required super.updates,
+    super.returnData,
+    super.mustAffectAtLeastOne,
+    super.cause,
+  }) : super.patchOne();
+
+  /// (en) See QueryBuilder.upsert.
+  ///
+  /// (ja) QueryBuilder.upsert を参照してください。
+  RawQueryBuilder.upsert({
+    required super.target,
+    required List<Map<String, dynamic>> this.rawAddData,
+    required super.matchKeys,
+    super.serialKey,
+    super.returnData,
+    super.mustAffectAtLeastOne,
+    super.cause,
+  }) : super.upsert(addData: []);
+
+  /// (en) See QueryBuilder.searchText.
+  ///
+  /// (ja) QueryBuilder.searchText を参照してください。
+  RawQueryBuilder.searchText({
+    required super.target,
+    required super.text,
+    super.textFields,
+    super.queryNode,
+    super.sortObj,
+    super.offset,
+    super.limit,
+    super.cause,
+  }) : super.searchText();
+
   /// (en) This method can be used if you want to change only the search position.
   ///
   /// (ja) 検索位置だけを変更したい場合に利用できるメソッドです。
@@ -791,6 +842,10 @@ class RawQueryBuilder extends QueryBuilder {
       withWarnings: withWarnings,
       resultFields: resultFields,
       maxResultBytes: maxResultBytes,
+      updates: updates,
+      matchKeys: matchKeys,
+      text: text,
+      textFields: textFields,
       cause: cause,
     );
   }

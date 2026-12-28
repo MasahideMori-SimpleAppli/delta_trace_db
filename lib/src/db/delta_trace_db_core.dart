@@ -407,7 +407,8 @@ class DeltaTraceDatabase extends CloneableFile {
           q.type == EnumQueryType.add ||
           q.type == EnumQueryType.addCsv ||
           q.type == EnumQueryType.clearAdd ||
-          q.type == EnumQueryType.clearAddCsv;
+          q.type == EnumQueryType.clearAddCsv ||
+          q.type == EnumQueryType.upsert;
       final Collection col = findCollection(q.target) ?? Collection();
       QueryResult<T>? r;
       switch (q.type) {
@@ -485,6 +486,14 @@ class DeltaTraceDatabase extends CloneableFile {
           r = col.addAll(q);
         case EnumQueryType.clearAddCsv:
           r = col.clearAdd(q);
+        case EnumQueryType.patch:
+          r = col.patch(q, isSingleTarget: false);
+        case EnumQueryType.patchOne:
+          r = col.patch(q, isSingleTarget: true);
+        case EnumQueryType.upsert:
+          r = col.upsert(q);
+        case EnumQueryType.searchText:
+          r = col.searchText(q);
       }
       switch (q.type) {
         case EnumQueryType.add:
@@ -502,6 +511,9 @@ class DeltaTraceDatabase extends CloneableFile {
         case EnumQueryType.clearAddCsv:
         case EnumQueryType.copyCollection:
         case EnumQueryType.mask:
+        case EnumQueryType.patch:
+        case EnumQueryType.patchOne:
+        case EnumQueryType.upsert:
           if (q.mustAffectAtLeastOne && r.updateCount == 0 && r.isSuccess) {
             if (q.type == EnumQueryType.merge) {
               // 失敗として扱うため、作成した空の出力コレクションを残さない。
@@ -532,6 +544,7 @@ class DeltaTraceDatabase extends CloneableFile {
         case EnumQueryType.aggregate:
         case EnumQueryType.getKeys:
         case EnumQueryType.getSchema:
+        case EnumQueryType.searchText:
           return r;
       }
     } on ArgumentError catch (e, stack) {
@@ -631,7 +644,7 @@ class DeltaTraceDatabase extends CloneableFile {
         ? query.queries
         : [query as Query];
     final Set<String> names = {};
-    bool isMask = false;
+    bool isNested = false;
     for (final i in queries) {
       final MergeQueryParams? m = i.mergeQueryParams;
       names.addAll([
@@ -640,7 +653,11 @@ class DeltaTraceDatabase extends CloneableFile {
         ?i.copyTo,
         if (m != null) ...[m.base, ...m.source, m.output, ?m.serialBase],
       ]);
-      if (i.type == EnumQueryType.mask) isMask = true;
+      if (i.type == EnumQueryType.mask ||
+          i.type == EnumQueryType.patch ||
+          i.type == EnumQueryType.patchOne) {
+        isNested = true;
+      }
     }
     final DeltaTraceDatabase db = DeltaTraceDatabase();
     db._collections.addAll(_collections); // クエリが変えないコレクションは、写さずに参照する。
@@ -651,7 +668,7 @@ class DeltaTraceDatabase extends CloneableFile {
       // 直下の項目だけを変える種類のクエリでは、要素の1階層だけを写せば足りる。
       copies[name] = [
         for (final i in col.raw)
-          isMask
+          isNested
               ? UtilCopy.jsonableDeepCopy(i) as Map<String, dynamic>
               : <String, dynamic>{...i},
       ];

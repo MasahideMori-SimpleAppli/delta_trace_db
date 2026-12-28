@@ -6,6 +6,9 @@
   e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`. `UtilQuery.convertFromJson` also throws it.
   It is a subclass of `ArgumentError`.
   If a parameter required by the query type is missing, the error message of the failed result now names it.
+* If a value in a query in JSON is of a wrong kind (e.g. a string in `limit`), the error now says which one, e.g.
+  `Query.limit: must be an integer.`. `UtilQuery.convertFromJson` now also keeps the reason of other errors; previously, it was
+  always `Unsupported object`. The type of the exception is the same.
 * Queries in JSON can now be shorter: `vType`, `returnData` and `mustAffectAtLeastOne` can be omitted if they are the same as
   the defaults.
 * Added the `getSchema` query. It returns the names, types and example values of the fields of a collection, or of all
@@ -18,11 +21,19 @@
   If items were left out because of the limit, `QueryResult.isTruncated` is true, and `nextOffset` is set if the rest can be
   obtained with `offset`.
 * Added `QueryResult.toShortDict`, which leaves out the parts that have no meaning, e.g. to show the result to an AI.
+* Added the `patch` and `patchOne` queries. They change only parts of the items with `FieldUpdate`: writing or removing a
+  field (also a nested one), adding to a number, and adding to or removing from a list.
+* Added the `upsert` query. It overwrites the items whose values of the `matchKeys` are equal, and adds the others.
+* Added the `searchText` query. It searches by words, and returns the closest items first. The scores are in
+  `QueryResult.scores`.
+* These types need their own permissions. For example, `patch` is not allowed with the `update` permission, because it can
+  also remove fields.
 * Added `UtilLlm` for local LLMs. From the result of `getSchema`, `querySchema` makes a JSON Schema of the queries (`search`,
   `aggregate`, `update` and `delete`), and `schemaText` makes a short text for a prompt.
-* Earlier versions ignore the new parameters of `Query`, reject `getSchema` and `DryRunQuery`, and cannot load permissions that
-  contain `getSchema`. If you use them, update both the server and the apps.
-* `getSchema` was added to `EnumQueryType`, so a `switch` that covers all values without `default` needs a new case.
+* Earlier versions ignore the new parameters of `Query`, reject the new query types and `DryRunQuery`, and cannot load
+  permissions that contain the new types. If you use them, update both the server and the apps.
+* `getSchema`, `patch`, `patchOne`, `upsert` and `searchText` were added to `EnumQueryType`, so a `switch` that covers all
+  values without `default` needs new cases.
 * `merge`: a list or map that contains `NaN` no longer matches itself when the same collection is used as both `base` and
   `source`, the same as in the Python version.
 * Fixed a `Collection` obtained with `db.collection()` becoming outdated after a failed transaction. The database itself was

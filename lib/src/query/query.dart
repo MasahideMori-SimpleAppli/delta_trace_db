@@ -47,6 +47,10 @@ class Query extends CloneableFile {
   bool withWarnings;
   List<String>? resultFields;
   int? maxResultBytes;
+  List<FieldUpdate>? updates;
+  List<String>? matchKeys;
+  String? text;
+  List<String>? textFields;
   Cause? cause;
 
   /// (en) This is a query class for DB operations. It is usually built using
@@ -172,6 +176,15 @@ class Query extends CloneableFile {
   /// QueryResult.isTruncated becomes true. The other parts of QueryResult are
   /// not counted. Not valid for getKeys.
   /// Items left out of the result of a delete query cannot be obtained later.
+  /// * [updates] : Use patch and patchOne types only.
+  /// The changes of the fields, applied in order.
+  /// * [matchKeys] : Use upsert type only. An existing item whose values of all
+  /// these keys are equal to those of an item in [addData] is overwritten.
+  /// Nested fields can be specified with ".".
+  /// * [text] : Use searchText type only. The words to look for.
+  /// Words with the same meaning can be joined with "|", such as "undo|cancel".
+  /// * [textFields] : Use searchText type only. The fields to look in. If null,
+  /// all fields are used. Nested fields can be specified with ".".
   /// * [cause] : You can add further parameters such as why this query was
   /// made and who made it.
   /// This is useful if you have high security requirements or want to run the
@@ -209,6 +222,10 @@ class Query extends CloneableFile {
     this.withWarnings = false,
     this.resultFields,
     this.maxResultBytes,
+    this.updates,
+    this.matchKeys,
+    this.text,
+    this.textFields,
     this.cause,
   }) {
     if (resultFields != null && resultFields!.isEmpty) {
@@ -216,6 +233,15 @@ class Query extends CloneableFile {
     }
     if (maxResultBytes != null && maxResultBytes! < 0) {
       throw ArgumentError("maxResultBytes must be 0 or greater.");
+    }
+    for (final (String name, List<dynamic>? value) in [
+      ("updates", updates),
+      ("matchKeys", matchKeys),
+      ("textFields", textFields),
+    ]) {
+      if (value != null && value.isEmpty) {
+        throw ArgumentError("$name must not be empty.");
+      }
     }
   }
 
@@ -225,69 +251,118 @@ class Query extends CloneableFile {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory Query.fromDict(Map<String, dynamic> src) {
-    MergeQueryParams? mqp;
-    if (src.containsKey("mergeQueryParams") &&
-        src["mergeQueryParams"] != null) {
-      mqp = MergeQueryParams.fromDict(src["mergeQueryParams"]);
-    }
+    final EnumQueryType type = QueryFormatError.parseEnum(
+      EnumQueryType.values,
+      QueryFormatError.require(src, "type", "Query"),
+      "Query.type",
+    );
+    final dynamic target = QueryFormatError.require(src, "target", "Query");
+    if (target is! String) throw _wrongKind("target", "a string");
+    final Map<String, dynamic>? mqp = _map(src, "mergeQueryParams");
+    final Map<String, dynamic>? queryNode = _map(src, "queryNode");
+    final Map<String, dynamic>? sortObj = _map(src, "sortObj");
+    final Map<String, dynamic>? cause = _map(src, "cause");
+    // 要素の種類は、その項目を使うクエリでだけ調べる。他のクエリでは無視される。
+    final List<Map<String, dynamic>>? addData = _maps(
+      src,
+      "addData",
+      checksItems: const {
+        EnumQueryType.add,
+        EnumQueryType.clearAdd,
+        EnumQueryType.upsert,
+      }.contains(type),
+    );
     return Query(
-      target: QueryFormatError.require(src, "target", "Query"),
-      type: QueryFormatError.parseEnum(
-        EnumQueryType.values,
-        QueryFormatError.require(src, "type", "Query"),
-        "Query.type",
-      ),
-      addData: src["addData"] != null
+      target: target,
+      type: type,
+      addData: addData != null
           ? UtilNonFinite.decodeItems(src["addData"])
           : null,
-      csvText: src.containsKey("csvText") ? src["csvText"] : null,
-      overrideData: UtilNonFinite.decodeMap(src["overrideData"]),
-      template: UtilNonFinite.decodeMap(src["template"]),
-      queryNode: src["queryNode"] != null
-          ? QueryNode.fromDict(src["queryNode"])
-          : null,
-      sortObj: src["sortObj"] != null
-          ? AbstractSort.fromDict(src["sortObj"])
-          : null,
-      offset: src["offset"],
-      startAfter: UtilNonFinite.decodeMap(src["startAfter"]),
-      endBefore: UtilNonFinite.decodeMap(src["endBefore"]),
-      renameBefore: src["renameBefore"],
-      renameAfter: src["renameAfter"],
-      limit: src["limit"],
-      returnData: src["returnData"] ?? false,
-      mustAffectAtLeastOne: src["mustAffectAtLeastOne"] ?? true,
-      serialKey: src.containsKey("serialKey") ? src["serialKey"] : null,
-      resetSerial: src.containsKey("resetSerial") ? src["resetSerial"] : false,
-      mergeQueryParams: mqp,
-      aggregations: src["aggregations"] != null
-          ? (src["aggregations"] as List)
-                .map((e) => Aggregation.fromDict(e as Map<String, dynamic>))
-                .toList()
-          : null,
-      joins: src["joins"] != null
-          ? (src["joins"] as List)
-                .map((e) => AggregateJoin.fromDict(e as Map<String, dynamic>))
-                .toList()
-          : null,
-      groupBy: src["groupBy"] != null
-          ? (src["groupBy"] as List)
-                .map(
-                  (e) => AggregateGroupKey.fromDict(e as Map<String, dynamic>),
-                )
-                .toList()
-          : null,
-      copyTo: src["copyTo"],
-      maskFields: (src["maskFields"] as List?)?.cast<String>(),
+      csvText: _value(src, "csvText", "a string"),
+      overrideData: UtilNonFinite.decodeMap(_map(src, "overrideData")),
+      template: UtilNonFinite.decodeMap(_map(src, "template")),
+      queryNode: queryNode != null ? QueryNode.fromDict(queryNode) : null,
+      sortObj: sortObj != null ? AbstractSort.fromDict(sortObj) : null,
+      offset: _value(src, "offset", "an integer"),
+      startAfter: UtilNonFinite.decodeMap(_map(src, "startAfter")),
+      endBefore: UtilNonFinite.decodeMap(_map(src, "endBefore")),
+      renameBefore: _value(src, "renameBefore", "a string"),
+      renameAfter: _value(src, "renameAfter", "a string"),
+      limit: _value(src, "limit", "an integer"),
+      returnData: _bool(src, "returnData") ?? false,
+      mustAffectAtLeastOne: _bool(src, "mustAffectAtLeastOne") ?? true,
+      serialKey: _value(src, "serialKey", "a string"),
+      resetSerial: _bool(src, "resetSerial") ?? false,
+      mergeQueryParams: mqp != null ? MergeQueryParams.fromDict(mqp) : null,
+      aggregations: _maps(
+        src,
+        "aggregations",
+      )?.map(Aggregation.fromDict).toList(),
+      joins: _maps(src, "joins")?.map(AggregateJoin.fromDict).toList(),
+      groupBy: _maps(src, "groupBy")?.map(AggregateGroupKey.fromDict).toList(),
+      copyTo: _value(src, "copyTo", "a string"),
+      maskFields: _strings(
+        src,
+        "maskFields",
+        checksItems: type == EnumQueryType.mask,
+      ),
       maskValue: UtilNonFinite.decode(src["maskValue"]),
-      addMissingFields: src["addMissingFields"] ?? true,
-      skipDuplicateKeys: (src["skipDuplicateKeys"] as List?)?.cast<String>(),
+      addMissingFields: _bool(src, "addMissingFields") ?? true,
+      skipDuplicateKeys: _strings(
+        src,
+        "skipDuplicateKeys",
+        checksItems: type == EnumQueryType.add || type == EnumQueryType.addCsv,
+      ),
       withWarnings: src["withWarnings"] == true,
-      resultFields: (src["resultFields"] as List?)?.cast<String>(),
-      maxResultBytes: src["maxResultBytes"],
-      cause: src["cause"] != null ? Cause.fromDict(src["cause"]) : null,
+      resultFields: _strings(src, "resultFields"),
+      maxResultBytes: _value(src, "maxResultBytes", "an integer"),
+      updates: _maps(src, "updates")?.map(FieldUpdate.fromDict).toList(),
+      matchKeys: _strings(src, "matchKeys"),
+      text: _value(src, "text", "a string"),
+      textFields: _strings(src, "textFields"),
+      cause: cause != null ? Cause.fromDict(cause) : null,
     );
   }
+
+  /// JSONの値を取り出す。種類が違う場合は、理由の分かる例外にする。
+  static T? _value<T>(Map<String, dynamic> src, String key, String kind) {
+    final dynamic v = src[key];
+    return v is T? ? v : throw _wrongKind(key, kind);
+  }
+
+  static bool? _bool(Map<String, dynamic> src, String key) =>
+      _value(src, key, "true or false");
+
+  static Map<String, dynamic>? _map(Map<String, dynamic> src, String key) =>
+      _value(src, key, "a map");
+
+  static List<Map<String, dynamic>>? _maps(
+    Map<String, dynamic> src,
+    String key, {
+    bool checksItems = true,
+  }) => _list(src, key, "a list of maps", checksItems);
+
+  static List<String>? _strings(
+    Map<String, dynamic> src,
+    String key, {
+    bool checksItems = true,
+  }) => _list(src, key, "a list of strings", checksItems);
+
+  static List<T>? _list<T>(
+    Map<String, dynamic> src,
+    String key,
+    String kind,
+    bool checksItems,
+  ) {
+    final List<dynamic>? v = _value(src, key, kind);
+    if (checksItems && v != null && !v.every((e) => e is T)) {
+      throw _wrongKind(key, kind);
+    }
+    return v?.cast<T>();
+  }
+
+  static QueryFormatError _wrongKind(String key, String kind) =>
+      QueryFormatError("Query.$key", null, [], "Query.$key: must be $kind.");
 
   @override
   Map<String, dynamic> toDict() {
@@ -328,6 +403,10 @@ class Query extends CloneableFile {
       "withWarnings": withWarnings,
       "resultFields": resultFields == null ? null : [...resultFields!],
       "maxResultBytes": maxResultBytes,
+      "updates": updates?.map((e) => e.toDict()).toList(),
+      "matchKeys": matchKeys == null ? null : [...matchKeys!],
+      "text": text,
+      "textFields": textFields == null ? null : [...textFields!],
       "cause": cause?.toDict(),
     };
   }

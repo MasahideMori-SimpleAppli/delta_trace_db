@@ -17,12 +17,16 @@ class UtilWarning {
     EnumQueryType.search,
     EnumQueryType.searchOne,
     EnumQueryType.aggregate,
+    EnumQueryType.patch,
+    EnumQueryType.patchOne,
+    EnumQueryType.searchText,
   };
   static const Set<EnumQueryType> _createTypes = {
     EnumQueryType.add,
     EnumQueryType.addCsv,
     EnumQueryType.clearAdd,
     EnumQueryType.clearAddCsv,
+    EnumQueryType.upsert,
   };
   static const Set<EnumQueryType> _readTypes = {
     EnumQueryType.search,
@@ -30,6 +34,7 @@ class UtilWarning {
     EnumQueryType.getAll,
     EnumQueryType.getKeys,
     EnumQueryType.getSchema,
+    EnumQueryType.searchText,
   };
   static const int _maxFields = 50; // 1つのクエリで調べる名前の数の上限
   static const int _maxAvailable = 20; // 近い名前が無い場合に示す名前の数の上限
@@ -107,7 +112,7 @@ class UtilWarning {
   ) {
     final similar = UtilName.similar(q.target, [
       for (final e in permissions.entries)
-        if (e.value.allows.contains(q.type) && e.key != q.target) e.key,
+        if (e.key != q.target && e.value.allows.contains(q.type)) e.key,
     ]);
     if (similar.isEmpty) return [];
     return [
@@ -229,6 +234,13 @@ class UtilWarning {
     if (q.type == EnumQueryType.add || q.type == EnumQueryType.addCsv) {
       add("skipDuplicateKeys", q.skipDuplicateKeys ?? []);
     }
+    if (q.type == EnumQueryType.patch || q.type == EnumQueryType.patchOne) {
+      add("updates", [for (final u in q.updates ?? <FieldUpdate>[]) u.field]);
+    }
+    if (q.type == EnumQueryType.upsert) add("matchKeys", q.matchKeys ?? []);
+    if (q.type == EnumQueryType.searchText) {
+      add("textFields", q.textFields ?? []);
+    }
     if (q.type == EnumQueryType.mask) add("maskFields", q.maskFields ?? []);
     if (q.type == EnumQueryType.aggregate) {
       add("joins", [for (final j in q.joins ?? <AggregateJoin>[]) j.localKey]);
@@ -246,7 +258,7 @@ class UtilWarning {
       EnumQueryType.update || EnumQueryType.updateOne => {
         for (final k in (q.overrideData ?? {}).keys) k: "overrideData",
       },
-      EnumQueryType.add || EnumQueryType.addCsv => {
+      EnumQueryType.add || EnumQueryType.addCsv || EnumQueryType.upsert => {
         for (final item in q.addData ?? <Map<String, dynamic>>[])
           for (final k in item.keys) k: "addData",
       },
@@ -279,9 +291,20 @@ class UtilWarning {
     if (leftPaths.isNotEmpty || leftTops.isNotEmpty) {
       final keys = UtilField.collectKeys(items);
       final topKeys = keys.where((k) => !k.contains(".")).toList();
-      leftPaths.forEach(
-        (f, w) => r.add(_unknown("unknownField", "field", w, f, keys)),
-      );
+      final Set<String> writes = {
+        for (final u in q.updates ?? <FieldUpdate>[])
+          if (u.type != EnumFieldUpdateType.remove_ &&
+              u.type != EnumFieldUpdateType.removeValues_)
+            u.field,
+      };
+      leftPaths.forEach((f, w) {
+        if (w == "updates" &&
+            writes.contains(f) &&
+            UtilName.similar(f, keys).isEmpty) {
+          return; // 新しい項目を足す操作
+        }
+        r.add(_unknown("unknownField", "field", w, f, keys));
+      });
       leftTops.forEach((f, w) {
         // 新しい項目を足す操作は正しいため、書き込む項目では、似た名前がある場合だけ警告する。
         if (w == "renameBefore" || UtilName.similar(f, topKeys).isNotEmpty) {

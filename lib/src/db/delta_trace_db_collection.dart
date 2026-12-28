@@ -7,6 +7,7 @@ import 'package:delta_trace_db/src/db/util_duplicate.dart';
 import 'package:delta_trace_db/src/db/util_mask.dart';
 import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:delta_trace_db/src/db/util_paging.dart';
+import 'package:delta_trace_db/src/db/util_text.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_group.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_join.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
@@ -376,6 +377,187 @@ class Collection extends CloneableFile {
       hitCount: targets.length,
     );
   }
+
+  /// (en) Changes parts of the objects that match the query, by FieldUpdate.
+  /// If one of the updates cannot be applied, the operation fails and nothing
+  /// is changed.
+  ///
+  /// (ja) クエリーにマッチするオブジェクトの一部を、FieldUpdate で変更します。
+  /// 変更できないものがあれば失敗し、何も変わりません。
+  ///
+  /// * [q] : The query.
+  /// * [isSingleTarget] : If true, the target is single object.
+  QueryResult<T> patch<T>(Query q, {required bool isSingleTarget}) {
+    final List<FieldUpdate> updates = q.updates!;
+    final List<Map<String, dynamic>> targets = [];
+    for (final item in _data) {
+      if (_evaluate(item, q.queryNode!)) {
+        targets.add(item);
+        if (isSingleTarget) break;
+      }
+    }
+    // 途中で失敗しても DB が変わらないように、変更の前に写しと戻り値を用意する。
+    final List<Map<String, dynamic>> patched = [
+      for (final item in targets)
+        UtilCopy.jsonableDeepCopy(item) as Map<String, dynamic>,
+    ];
+    try {
+      for (final item in patched) {
+        FieldUpdate.apply(item, updates);
+      }
+    } on ArgumentError catch (e) {
+      return _failed(q, "${e.message}");
+    }
+    final (result, isTruncated) = UtilResult.toRows(
+      q,
+      q.returnData ? patched : [],
+    );
+    for (int i = 0; i < targets.length; i++) {
+      targets[i]
+        ..clear()
+        ..addAll(patched[i]);
+    }
+    if (targets.isNotEmpty) notifyListeners();
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: result,
+      isTruncated: isTruncated,
+      dbLength: _data.length,
+      updateCount: targets.length,
+      hitCount: targets.length,
+    );
+  }
+
+  /// (en) Overwrites the objects whose values of the matchKeys are equal,
+  /// and adds the others.
+  ///
+  /// (ja) matchKeys の値が等しいオブジェクトを上書きし、無いものは追加します。
+  ///
+  /// * [q] : The query.
+  QueryResult<T> upsert<T>(Query q) {
+    final List<String> matchKeys = q.matchKeys!;
+    final String? serialKey = q.serialKey;
+    final items = (UtilCopy.jsonableDeepCopy(q.addData!) as List)
+        .cast<Map<String, dynamic>>();
+    if (serialKey != null) {
+      if (matchKeys.contains(serialKey)) {
+        return _failed(q, "matchKeys must not contain the serialKey.");
+      }
+      if (items.any((i) => !i.containsKey(serialKey))) {
+        return _failed(q, "The target serialKey does not exist");
+      }
+    }
+    final (index, error) = UtilDuplicate.findSame(items, _data, matchKeys);
+    if (error != null) return _failed(q, error);
+    // 途中で失敗しても DB が変わらないように、変更の前に写しと戻り値を用意する。
+    final Map<int, Map<String, dynamic>> old = {};
+    final List<Map<String, dynamic>> added = [];
+    final List<Map<String, dynamic>> rows = [];
+    int serialNum = _serialNum;
+    for (int i = 0; i < items.length; i++) {
+      final (int? existing, int? first) = index[i];
+      final Map<String, dynamic> row;
+      if (existing != null) {
+        if (!old.containsKey(existing)) {
+          rows.add(old[existing] = {..._data[existing]});
+        }
+        row = old[existing]!;
+      } else if (first != null) {
+        row = items[first];
+      } else {
+        if (serialKey != null) items[i][serialKey] = serialNum++;
+        added.add(items[i]);
+        rows.add(items[i]);
+        continue;
+      }
+      items[i].forEach((k, v) {
+        if (k != serialKey) row[k] = v;
+      });
+    }
+    final (result, isTruncated) = UtilResult.toRows(
+      q,
+      q.returnData ? rows : [],
+    );
+    old.forEach((i, row) => _data[i].addAll(row));
+    _data.addAll(added);
+    _serialNum = serialNum;
+    if (rows.isNotEmpty) notifyListeners();
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: result,
+      isTruncated: isTruncated,
+      dbLength: _data.length,
+      updateCount: rows.length,
+      hitCount: old.length,
+    );
+  }
+
+  /// (en) Finds objects by words, and returns the closest ones first.
+  ///
+  /// (ja) 言葉でオブジェクトを探し、近い順に返します。
+  ///
+  /// * [q] : The query.
+  QueryResult<T> searchText<T>(Query q) {
+    if ((q.offset ?? 0) < 0 || (q.limit ?? 0) < 0) {
+      throw ArgumentError("offset and limit must be 0 or greater.");
+    }
+    final TextSearch search = TextSearch(q.text!);
+    if (search.words.isEmpty) {
+      return _failed(q, "text has no words to look for.");
+    }
+    final List<Map<String, dynamic>> found = [];
+    for (final item in _data) {
+      if (q.queryNode != null && !_evaluate(item, q.queryNode!)) continue;
+      final List<String> texts = [];
+      for (final dynamic v
+          in q.textFields?.map((f) => UtilField.getNestedFieldValue(item, f)) ??
+              item.values) {
+        collectText(v, texts);
+      }
+      if (search.add(texts.join("\n"))) found.add(item);
+    }
+    final ranked = [for (final (i, s) in search.ranked()) (found[i], s)];
+    if (q.sortObj != null) {
+      final compare = q.sortObj!.getComparator();
+      // 点が同じものだけを並べ替える。
+      mergeSort(ranked, compare: (a, b) => compare(a.$1, b.$1));
+      mergeSort(ranked, compare: (a, b) => b.$2.compareTo(a.$2));
+    }
+    final page = ranked
+        .skip(q.offset ?? 0)
+        .take(q.limit ?? ranked.length)
+        .toList();
+    final (rows, isTruncated) = UtilResult.toRows(q, [
+      for (final r in page) r.$1,
+    ]);
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: rows,
+      isTruncated: isTruncated,
+      nextOffset: UtilResult.nextOffset(q, rows.length, ranked.length),
+      scores: [for (final r in page.take(rows.length)) r.$2],
+      dbLength: _data.length,
+      updateCount: 0,
+      hitCount: ranked.length,
+    );
+  }
+
+  QueryResult<T> _failed<T>(Query q, String message) => QueryResult<T>(
+    isSuccess: false,
+    target: q.target,
+    type: q.type,
+    result: [],
+    dbLength: _data.length,
+    updateCount: 0,
+    hitCount: 0,
+    errorMessage: message,
+  );
 
   /// (en) Deletes all objects that match a query.
   ///
