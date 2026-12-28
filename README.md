@@ -50,6 +50,13 @@ Queries are plain JSON, so an AI can write a query, and `executeQueryObject` exe
   what can be used instead, e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`.
   Return the message to the AI, and it can correct the query by itself.
 - **Short queries**: values that are the same as the defaults, such as `vType`, can be omitted.
+- **Looking at the data first**: a `getSchema` query returns the names, types and example values of the fields. The examples
+  can contain personal information; they are left out if only the `getSchema` permission is given.
+- **Warnings**: with `"withWarnings": true`, probable mistakes are returned, e.g.
+  `The field "nmae" does not exist. Did you mean "name"?`.
+- **Small results**: `resultFields` returns only the fields you need, and `maxResultBytes` limits the size of the result.
+  `QueryResult.toShortDict` leaves out the parts that have no meaning.
+- **Checking before the change**: `DryRunQuery` returns what a query would change, without changing the database.
 
 ```json
 {"className": "Query", "type": "search", "target": "users",

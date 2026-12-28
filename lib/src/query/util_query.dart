@@ -4,11 +4,12 @@ import 'package:delta_trace_db/delta_trace_db.dart';
 ///
 /// (ja) クエリ処理用のユーティリティです。
 class UtilQuery {
-  /// (en) Restores a Query or TransactionQuery class from a JSON Map.
+  /// (en) Restores a Query, TransactionQuery or DryRunQuery class from a JSON
+  /// Map.
   ///
-  /// (ja) JSONのMapから、QueryまたはTransactionQueryクラスを復元します。
+  /// (ja) JSONのMapから、Query、TransactionQuery、またはDryRunQueryクラスを復元します。
   ///
-  /// * [src] : The map of Query class or TransactionQuery class.
+  /// * [src] : The map of Query, TransactionQuery or DryRunQuery class.
   ///
   /// Throws : ArgumentError. If you pass an incorrect class.
   static dynamic convertFromJson(Map<String, dynamic> src) {
@@ -17,6 +18,8 @@ class UtilQuery {
         return Query.fromDict(src);
       } else if (src["className"] == "TransactionQuery") {
         return TransactionQuery.fromDict(src);
+      } else if (src["className"] == "DryRunQuery") {
+        return DryRunQuery.fromDict(src);
       } else {
         throw ArgumentError("Unsupported query class");
       }
@@ -101,12 +104,12 @@ class UtilQuery {
         if (mqp == null) {
           throw ArgumentError("The merge query must have MergeQueryParams.");
         }
-        if (!_canRead(mqp.base, collectionPermissions)) return false;
+        if (!canRead(mqp.base, collectionPermissions)) return false;
         for (final s in mqp.source) {
-          if (!_canRead(s, collectionPermissions)) return false;
+          if (!canRead(s, collectionPermissions)) return false;
         }
         if (mqp.serialBase != null &&
-            !_canRead(mqp.serialBase!, collectionPermissions)) {
+            !canRead(mqp.serialBase!, collectionPermissions)) {
           return false;
         }
         return _isAllowed(
@@ -120,12 +123,15 @@ class UtilQuery {
         if (copyTo == null) {
           throw ArgumentError("The copyCollection query must have copyTo.");
         }
-        return _canRead(q.target, collectionPermissions) &&
+        return canRead(q.target, collectionPermissions) &&
             _isAllowed(
               copyTo,
               EnumQueryType.copyCollection,
               collectionPermissions,
             );
+      } else if (q.type == EnumQueryType.getSchema && q.target == "*") {
+        // 権限のあるコレクションだけを返す。
+        return true;
       } else {
         if (!collectionPermissions.containsKey(q.target)) {
           return false;
@@ -137,12 +143,12 @@ class UtilQuery {
           }
           // 重複の有無から既存の値を推測できるため、読み取り権限が必要。
           if (q.skipDuplicateKeys != null &&
-              !_canRead(q.target, collectionPermissions)) {
+              !canRead(q.target, collectionPermissions)) {
             return false;
           }
           // aggregate の結合先は読み取り権限が必要。
           for (final AggregateJoin j in q.joins ?? []) {
-            if (!_canRead(j.collection, collectionPermissions)) return false;
+            if (!canRead(j.collection, collectionPermissions)) return false;
           }
           return true;
         }
@@ -150,7 +156,14 @@ class UtilQuery {
     }
   }
 
-  static bool _canRead(String collection, Map<String, Permission> perms) {
+  /// (en) Returns whether the search or searchOne permission on the collection
+  /// is given.
+  ///
+  /// (ja) コレクションの search または searchOne の権限があるかどうかを返します。
+  ///
+  /// * [collection] : The collection name.
+  /// * [perms] : The permissions.
+  static bool canRead(String collection, Map<String, Permission> perms) {
     final Permission? p = perms[collection];
     if (p == null) return false;
     return p.allows.contains(EnumQueryType.search) ||

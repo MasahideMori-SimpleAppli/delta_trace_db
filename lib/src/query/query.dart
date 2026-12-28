@@ -15,7 +15,7 @@ import 'package:delta_trace_db/src/db/util_non_finite.dart';
 /// そのログは完全なDB操作の履歴になります。
 class Query extends CloneableFile {
   static const String className = "Query";
-  static const String version = "11";
+  static const String version = "12";
 
   String target;
   EnumQueryType type;
@@ -44,6 +44,9 @@ class Query extends CloneableFile {
   dynamic maskValue;
   bool addMissingFields;
   List<String>? skipDuplicateKeys;
+  bool withWarnings;
+  List<String>? resultFields;
+  int? maxResultBytes;
   Cause? cause;
 
   /// (en) This is a query class for DB operations. It is usually built using
@@ -149,6 +152,26 @@ class Query extends CloneableFile {
   /// guarantee uniqueness, because other queries can still create duplicates.
   /// If permissions are used, the search or searchOne permission on the
   /// target is also required.
+  /// * [withWarnings] : If true, probable mistakes in the query, such as a
+  /// field name that no item has, are returned in QueryResult.warnings.
+  /// Field names are checked only if the user has a permission to read them.
+  /// The query is executed even if there are warnings.
+  /// Use DryRunQuery to check it first.
+  /// Unknown keys are reported only for a single query passed to
+  /// executeQueryObject as a map, and only for the keys directly in the query.
+  /// * [resultFields] : If set, only these fields of the items are returned.
+  /// Nested fields can be specified with "." (e.g. address.city). A field that
+  /// an item does not have is left out.
+  /// Not valid for aggregate, getKeys and getSchema.
+  /// This does not replace permissions, because the sender of the query chooses
+  /// the fields.
+  /// Include the fields of [sortObj] if you use a returned item as
+  /// [startAfter] or [endBefore].
+  /// * [maxResultBytes] : If set, QueryResult.result ends before the item with
+  /// which it would exceed this size (as JSON without spaces, in UTF-8), and
+  /// QueryResult.isTruncated becomes true. The other parts of QueryResult are
+  /// not counted. Not valid for getKeys.
+  /// Items left out of the result of a delete query cannot be obtained later.
   /// * [cause] : You can add further parameters such as why this query was
   /// made and who made it.
   /// This is useful if you have high security requirements or want to run the
@@ -183,8 +206,18 @@ class Query extends CloneableFile {
     this.maskValue,
     this.addMissingFields = true,
     this.skipDuplicateKeys,
+    this.withWarnings = false,
+    this.resultFields,
+    this.maxResultBytes,
     this.cause,
-  });
+  }) {
+    if (resultFields != null && resultFields!.isEmpty) {
+      throw ArgumentError("resultFields must not be empty.");
+    }
+    if (maxResultBytes != null && maxResultBytes! < 0) {
+      throw ArgumentError("maxResultBytes must be 0 or greater.");
+    }
+  }
 
   /// (en) Restore this object from the dictionary.
   ///
@@ -249,6 +282,9 @@ class Query extends CloneableFile {
       maskValue: UtilNonFinite.decode(src["maskValue"]),
       addMissingFields: src["addMissingFields"] ?? true,
       skipDuplicateKeys: (src["skipDuplicateKeys"] as List?)?.cast<String>(),
+      withWarnings: src["withWarnings"] == true,
+      resultFields: (src["resultFields"] as List?)?.cast<String>(),
+      maxResultBytes: src["maxResultBytes"],
       cause: src["cause"] != null ? Cause.fromDict(src["cause"]) : null,
     );
   }
@@ -289,6 +325,9 @@ class Query extends CloneableFile {
       "skipDuplicateKeys": skipDuplicateKeys == null
           ? null
           : [...skipDuplicateKeys!],
+      "withWarnings": withWarnings,
+      "resultFields": resultFields == null ? null : [...resultFields!],
+      "maxResultBytes": maxResultBytes,
       "cause": cause?.toDict(),
     };
   }

@@ -43,6 +43,9 @@ class QueryBuilder {
   dynamic maskValue;
   bool addMissingFields = true;
   List<String>? skipDuplicateKeys;
+  bool withWarnings = false;
+  List<String>? resultFields;
+  int? maxResultBytes;
   Cause? cause;
 
   /// (en) Adds an item to the specified collection.
@@ -782,6 +785,40 @@ class QueryBuilder {
   QueryBuilder.getKeys({required this.target, this.cause})
     : type = EnumQueryType.getKeys;
 
+  /// (en) Gets the overview of a collection, or of all collections.
+  /// QueryResult.result contains one map for each collection:
+  /// {"collection", "length" (number of items),
+  /// "scanned" (number of scanned items),
+  /// "fields": [{"name", "count" (items that have the field),
+  /// "types": {type name: number}, "examples": [up to 5 different values],
+  /// "isAllValues" (true if there are no other values)}],
+  /// "isFieldsTruncated" (true if there are more than 200 fields)}.
+  /// If permissions are used, "*" returns only the collections with the
+  /// getSchema permission, and the examples are returned only with the search
+  /// or searchOne permission.
+  /// The examples can contain personal information. To leave them out, e.g.
+  /// before sending the result to an external AI service, execute the query
+  /// with only the getSchema permission.
+  /// For a list, only the values directly in it that are not a map or list are
+  /// used for "examples" and "isAllValues".
+  ///
+  /// (ja) コレクションの概要、または全てのコレクションの概要を取得します。
+  /// QueryResult.result には、コレクションごとに1つのマップが入ります。
+  /// 権限を使う場合、"*" は getSchema の権限があるコレクションだけを返し、
+  /// 値の例は search または searchOne の権限がある場合だけ返します。
+  /// 値の例には、個人情報が含まれることがあります。外部のAIサービスに渡す場合など、
+  /// 例を含めたくないときは、getSchema の権限だけでクエリを実行してください。
+  /// リストでは、直下にある、マップとリスト以外の値だけを "examples" と
+  /// "isAllValues" の対象にします。
+  ///
+  /// * [target] : The collection name in DB, or "*" for all collections.
+  /// * [limit] : The maximum number of items to scan in each collection, not of
+  /// items to return. They are taken from the whole collection. If null, all
+  /// items are scanned. To see the first items themselves, use limit of getAll.
+  /// * [cause] : Optional metadata for auditing or logging.
+  QueryBuilder.getSchema({this.target = "*", this.limit, this.cause})
+    : type = EnumQueryType.getSchema;
+
   /// (en) This method can be used if you want to change only the search position.
   ///
   /// (ja) 検索位置だけを変更したい場合に利用できるメソッドです。
@@ -839,6 +876,40 @@ class QueryBuilder {
     return this;
   }
 
+  /// (en) If true, probable mistakes in the query are returned in
+  /// QueryResult.warnings. The query is executed even if there are warnings.
+  ///
+  /// (ja) true にすると、クエリの間違いと思われるものを QueryResult.warnings で返します。
+  /// 警告がある場合も、クエリは実行されます。
+  ///
+  /// * [newWithWarnings] : The new value.
+  QueryBuilder setWithWarnings([bool newWithWarnings = true]) {
+    withWarnings = newWithWarnings;
+    return this;
+  }
+
+  /// (en) Sets the fields of the items to return. Null returns all fields.
+  ///
+  /// (ja) 返す要素の項目を指定します。null なら全ての項目を返します。
+  ///
+  /// * [newResultFields] : The new value.
+  QueryBuilder setResultFields(List<String>? newResultFields) {
+    resultFields = newResultFields;
+    return this;
+  }
+
+  /// (en) Sets the maximum size of QueryResult.result
+  /// (JSON without spaces, in UTF-8).
+  ///
+  /// (ja) QueryResult.result の大きさ（空白の無いJSONの、UTF-8でのバイト数）の
+  /// 上限を指定します。
+  ///
+  /// * [newMaxResultBytes] : The new value.
+  QueryBuilder setMaxResultBytes(int? newMaxResultBytes) {
+    maxResultBytes = newMaxResultBytes;
+    return this;
+  }
+
   /// (en) Commit the content and convert it into a query object.
   ///
   /// (ja) 内容を確定してクエリーオブジェクトに変換します。
@@ -879,6 +950,9 @@ class QueryBuilder {
       maskValue: maskValue,
       addMissingFields: addMissingFields,
       skipDuplicateKeys: skipDuplicateKeys,
+      withWarnings: withWarnings,
+      resultFields: resultFields,
+      maxResultBytes: maxResultBytes,
       cause: cause,
     );
   }

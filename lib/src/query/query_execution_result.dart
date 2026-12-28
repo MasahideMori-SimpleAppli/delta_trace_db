@@ -31,6 +31,8 @@ abstract class QueryExecutionResult extends CloneableFile {
       return QueryResult.fromDict(src);
     } else if (className == "TransactionQueryResult") {
       return TransactionQueryResult.fromDict(src);
+    } else if (className == "DryRunResult") {
+      return DryRunResult.fromDict(src);
     } else {
       throw ArgumentError(
         "QueryExecutionResult: The object cannot be converted.",

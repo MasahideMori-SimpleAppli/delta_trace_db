@@ -8,6 +8,19 @@
   If a parameter required by the query type is missing, the error message of the failed result now names it.
 * Queries in JSON can now be shorter: `vType`, `returnData` and `mustAffectAtLeastOne` can be omitted if they are the same as
   the defaults.
+* Added the `getSchema` query. It returns the names, types and example values of the fields of a collection, or of all
+  collections. The examples are returned only with the `search` or `searchOne` permission.
+* Added `DryRunQuery`. It returns what a query would change, without changing the database.
+  `UtilQuery.convertFromJson` also accepts it.
+* Added `withWarnings` to `Query`. If true, probable mistakes, such as a field name that does not exist or a value of a different
+  type, are returned in `QueryResult.warnings`. The query is still executed.
+* Added `resultFields` and `maxResultBytes` to `Query`, to return only the specified fields and to limit the size of the result.
+  If items were left out because of the limit, `QueryResult.isTruncated` is true, and `nextOffset` is set if the rest can be
+  obtained with `offset`.
+* Added `QueryResult.toShortDict`, which leaves out the parts that have no meaning, e.g. to show the result to an AI.
+* Earlier versions ignore the new parameters of `Query`, reject `getSchema` and `DryRunQuery`, and cannot load permissions that
+  contain `getSchema`. If you use them, update both the server and the apps.
+* `getSchema` was added to `EnumQueryType`, so a `switch` that covers all values without `default` needs a new case.
 * `merge`: a list or map that contains `NaN` no longer matches itself when the same collection is used as both `base` and
   `source`, the same as in the Python version.
 * Fixed a `Collection` obtained with `db.collection()` becoming outdated after a failed transaction. The database itself was

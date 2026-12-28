@@ -7,7 +7,7 @@ import 'package:delta_trace_db/src/db/util_non_finite.dart';
 /// (ja) DBへのクエリ結果や付加情報を格納したクラスです。
 class QueryResult<T> extends QueryExecutionResult {
   static const String className = "QueryResult";
-  static const String version = "6";
+  static const String version = "7";
   String target;
   EnumQueryType type;
   List<Map<String, dynamic>> result;
@@ -15,6 +15,9 @@ class QueryResult<T> extends QueryExecutionResult {
   int updateCount;
   int hitCount;
   String? errorMessage;
+  List<Map<String, dynamic>>? warnings;
+  bool isTruncated;
+  int? nextOffset;
 
   /// * [isSuccess] : A flag indicating whether the operation was successful.
   /// This also changes depending on the value of the optional argument
@@ -40,6 +43,8 @@ class QueryResult<T> extends QueryExecutionResult {
   ///   - For "delete": The list contains deleted objects.
   ///   - For "mask": The list contains masked objects.
   ///   - For "getKeys": The list contains one map, {"keys": [field names]}.
+  ///   - For "getSchema": The list contains one map for each collection.
+  ///   See QueryBuilder.getSchema.
   ///   Note: For add/update/delete/mask, the list is only populated if the
   ///   query option [returnData] is set to true.
   /// * [dbLength] : DB side item length.
@@ -53,6 +58,13 @@ class QueryResult<T> extends QueryExecutionResult {
   /// When issuing a copyCollection query, the result will be 1 if copied.
   /// * [hitCount] : The total number of items searched.
   /// * [errorMessage] : A message that is added only if an error occurs.
+  /// * [warnings] : The probable mistakes in the query, or null if there is
+  /// none. Only added if withWarnings of the query is true, except for
+  /// "resultTooLarge".
+  /// * [isTruncated] : If true, some items were left out because of
+  /// maxResultBytes of the query.
+  /// * [nextOffset] : The offset to get the items that follow, or null if there
+  /// is none. Only added if maxResultBytes of a search or getAll query is set.
   QueryResult({
     required super.isSuccess,
     required this.target,
@@ -62,6 +74,9 @@ class QueryResult<T> extends QueryExecutionResult {
     required this.updateCount,
     required this.hitCount,
     this.errorMessage,
+    this.warnings,
+    this.isTruncated = false,
+    this.nextOffset,
   });
 
   /// (en) Restore this object from the dictionary.
@@ -79,6 +94,9 @@ class QueryResult<T> extends QueryExecutionResult {
       updateCount: src["updateCount"],
       hitCount: src["hitCount"],
       errorMessage: src["errorMessage"],
+      warnings: (src["warnings"] as List?)?.cast<Map<String, dynamic>>(),
+      isTruncated: src["isTruncated"] == true,
+      nextOffset: src["nextOffset"],
     );
   }
 
@@ -117,6 +135,26 @@ class QueryResult<T> extends QueryExecutionResult {
       "updateCount": updateCount,
       "hitCount": hitCount,
       "errorMessage": errorMessage,
+      "warnings": UtilNonFinite.encode(warnings),
+      "isTruncated": isTruncated,
+      "nextOffset": nextOffset,
     };
   }
+
+  /// (en) Returns only the parts that have a meaning, e.g. to show the result
+  /// to an AI whose context is small. It cannot be restored with fromDict.
+  ///
+  /// (ja) 意味のある部分だけを返します。読める量が少ないAIに結果を渡す場合などに使えます。
+  /// fromDict では復元できません。
+  Map<String, dynamic> toShortDict() => {
+    "isSuccess": isSuccess,
+    "hitCount": hitCount,
+    if (updateCount != 0) "updateCount": updateCount,
+    if (result.isNotEmpty) "result": UtilNonFinite.encode(result),
+    "errorMessage": ?errorMessage,
+    if (warnings?.isNotEmpty ?? false)
+      "warnings": [for (final w in warnings!) w["message"]],
+    if (isTruncated) "isTruncated": true,
+    "nextOffset": ?nextOffset,
+  };
 }

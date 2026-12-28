@@ -28,6 +28,8 @@ export 'src/query/sort/abstract_sort.dart';
 export 'src/query/sort/multi_sort.dart';
 export 'src/query/sort/single_sort.dart';
 
+export 'src/query/dry_run_query.dart';
+export 'src/query/dry_run_result.dart';
 export 'src/query/enum_query_type.dart';
 export 'src/query/merge_query_params.dart';
 export 'src/query/query.dart';

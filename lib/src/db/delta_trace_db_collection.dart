@@ -1,3 +1,4 @@
+import 'package:delta_trace_db/src/db/util_result.dart';
 import 'package:collection/collection.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:logging/logging.dart';
@@ -304,13 +305,14 @@ class Collection extends CloneableFile {
         addedItems.addAll(addData);
       }
     }
+    final (rows, isTruncated) = UtilResult.toRows(q, addedItems);
     if (addData.isNotEmpty) notifyListeners();
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(addedItems) as List)
-          .cast<Map<String, dynamic>>(),
+      result: rows,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: addData.length,
       hitCount: 0,
@@ -349,13 +351,13 @@ class Collection extends CloneableFile {
             as Map<String, dynamic>,
     ];
     List<Map<String, dynamic>> result = [];
+    bool isTruncated = false;
     if (q.returnData) {
       final updated = [
         for (int i = 0; i < targets.length; i++)
           <String, dynamic>{...targets[i], ...overrides[i]},
       ];
-      result = (UtilCopy.jsonableDeepCopy(_applySort(q, updated)) as List)
-          .cast<Map<String, dynamic>>();
+      (result, isTruncated) = UtilResult.toRows(q, _applySort(q, updated));
     }
     for (int i = 0; i < targets.length; i++) {
       targets[i].addAll(overrides[i]);
@@ -368,6 +370,7 @@ class Collection extends CloneableFile {
       target: q.target,
       type: q.type,
       result: result,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: targets.length,
       hitCount: targets.length,
@@ -386,10 +389,10 @@ class Collection extends CloneableFile {
       (_evaluate(item, q.queryNode!) ? deletedItems : rest).add(item);
     }
     // 途中で失敗しても DB が変わらないように、変更の前に戻り値を用意する。
-    final List<Map<String, dynamic>> result = q.returnData
-        ? (UtilCopy.jsonableDeepCopy(_applySort(q, deletedItems)) as List)
-              .cast<Map<String, dynamic>>()
-        : [];
+    final (result, isTruncated) = UtilResult.toRows(
+      q,
+      q.returnData ? _applySort(q, deletedItems) : [],
+    );
     if (deletedItems.isNotEmpty) {
       _data.setAll(0, rest);
       _data.length = rest.length;
@@ -400,6 +403,7 @@ class Collection extends CloneableFile {
       target: q.target,
       type: q.type,
       result: result,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: deletedItems.length,
       hitCount: deletedItems.length,
@@ -423,6 +427,7 @@ class Collection extends CloneableFile {
           break;
         }
       }
+      final (rows, isTruncated) = UtilResult.toRows(q, deletedItems);
       if (deletedItems.isNotEmpty) {
         notifyListeners();
       }
@@ -430,8 +435,8 @@ class Collection extends CloneableFile {
         isSuccess: true,
         target: q.target,
         type: q.type,
-        result: (UtilCopy.jsonableDeepCopy(deletedItems) as List)
-            .cast<Map<String, dynamic>>(),
+        result: rows,
+        isTruncated: isTruncated,
         dbLength: _data.length,
         updateCount: deletedItems.length,
         hitCount: deletedItems.length,
@@ -479,12 +484,14 @@ class Collection extends CloneableFile {
     // ソートやページングのオプション
     final page = _sortPagingLimit(q, r);
     if (page == null) return _positionNotFound<T>(q);
+    final (rows, isTruncated) = UtilResult.toRows(q, page);
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(page) as List)
-          .cast<Map<String, dynamic>>(),
+      result: rows,
+      isTruncated: isTruncated,
+      nextOffset: UtilResult.nextOffset(q, rows.length, hitCount),
       dbLength: _data.length,
       updateCount: 0,
       hitCount: hitCount,
@@ -585,12 +592,13 @@ class Collection extends CloneableFile {
         break;
       }
     }
+    final (rows, isTruncated) = UtilResult.toRows(q, r);
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(r) as List)
-          .cast<Map<String, dynamic>>(),
+      result: rows,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: 0,
       hitCount: r.length,
@@ -615,12 +623,14 @@ class Collection extends CloneableFile {
     // ソートやページングのオプション
     final page = _sortPagingLimit(q, r);
     if (page == null) return _positionNotFound<T>(q);
+    final (rows, isTruncated) = UtilResult.toRows(q, page);
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(page) as List)
-          .cast<Map<String, dynamic>>(),
+      result: rows,
+      isTruncated: isTruncated,
+      nextOffset: UtilResult.nextOffset(q, rows.length, hitCount),
       dbLength: _data.length,
       updateCount: 0,
       hitCount: hitCount,
@@ -716,13 +726,14 @@ class Collection extends CloneableFile {
         r.add(item);
       }
     }
+    final (rows, isTruncated) = UtilResult.toRows(q, r);
     if (_data.isNotEmpty) notifyListeners();
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(r) as List)
-          .cast<Map<String, dynamic>>(),
+      result: rows,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: updateCount,
       hitCount: updateCount,
@@ -764,13 +775,13 @@ class Collection extends CloneableFile {
     if (r.isNotEmpty) {
       notifyListeners();
     }
+    final (rows, isTruncated) = UtilResult.toRows(q, q.returnData ? r : []);
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: q.returnData
-          ? (UtilCopy.jsonableDeepCopy(r) as List).cast<Map<String, dynamic>>()
-          : [],
+      result: rows,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: r.length,
       hitCount: r.length,
@@ -835,14 +846,16 @@ class Collection extends CloneableFile {
       if (q.groupBy != null && q.sortObj != null) {
         mergeSort(r, compare: q.sortObj!.getComparator());
       }
+      final (result, isTruncated) = UtilResult.toRows(q, r);
       return QueryResult<T>(
         isSuccess: true,
         target: q.target,
         type: q.type,
-        result: r,
+        result: result,
         dbLength: _data.length,
         updateCount: 0,
         hitCount: items.length,
+        isTruncated: isTruncated,
       );
     } on ArgumentError catch (e) {
       return QueryResult<T>(
@@ -976,13 +989,14 @@ class Collection extends CloneableFile {
         addedItems.addAll(addData);
       }
     }
+    final (rows, isTruncated) = UtilResult.toRows(q, addedItems);
     notifyListeners();
     return QueryResult<T>(
       isSuccess: true,
       target: q.target,
       type: q.type,
-      result: (UtilCopy.jsonableDeepCopy(addedItems) as List)
-          .cast<Map<String, dynamic>>(),
+      result: rows,
+      isTruncated: isTruncated,
       dbLength: _data.length,
       updateCount: preLen + addData.length,
       hitCount: preLen,

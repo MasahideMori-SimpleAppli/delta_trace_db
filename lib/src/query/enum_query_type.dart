@@ -23,4 +23,5 @@ enum EnumQueryType {
   copyCollection, // copy a collection under a new name. Not allowed in a transaction.
   mask, // overwrite the values of the specified fields in all items.
   getKeys, // read only, get the field names used in all items.
+  getSchema, // read only, get the overview of a collection, or of all collections with "*".
 }

@@ -651,6 +651,14 @@ class RawQueryBuilder extends QueryBuilder {
   RawQueryBuilder.getKeys({required super.target, super.cause})
     : super.getKeys();
 
+  /// (en) Gets the overview of a collection, or of all collections.
+  /// See QueryBuilder.getSchema.
+  ///
+  /// (ja) コレクションの概要、または全てのコレクションの概要を取得します。
+  /// QueryBuilder.getSchema を参照してください。
+  RawQueryBuilder.getSchema({super.target = "*", super.limit, super.cause})
+    : super.getSchema();
+
   /// (en) This method can be used if you want to change only the search position.
   ///
   /// (ja) 検索位置だけを変更したい場合に利用できるメソッドです。
@@ -712,6 +720,41 @@ class RawQueryBuilder extends QueryBuilder {
     return this;
   }
 
+  /// (en) If true, probable mistakes in the query are returned in
+  /// QueryResult.warnings.
+  ///
+  /// (ja) true にすると、クエリの間違いと思われるものを QueryResult.warnings で返します。
+  ///
+  /// * [newWithWarnings] : The new value.
+  @override
+  RawQueryBuilder setWithWarnings([bool newWithWarnings = true]) {
+    withWarnings = newWithWarnings;
+    return this;
+  }
+
+  /// (en) Sets the fields of the items to return. Null returns all fields.
+  ///
+  /// (ja) 返す要素の項目を指定します。null なら全ての項目を返します。
+  ///
+  /// * [newResultFields] : The new value.
+  @override
+  RawQueryBuilder setResultFields(List<String>? newResultFields) {
+    resultFields = newResultFields;
+    return this;
+  }
+
+  /// (en) Sets the maximum size of the result
+  /// (JSON without spaces, in UTF-8).
+  ///
+  /// (ja) 結果の大きさ（空白の無いJSONの、UTF-8でのバイト数）の上限を指定します。
+  ///
+  /// * [newMaxResultBytes] : The new value.
+  @override
+  RawQueryBuilder setMaxResultBytes(int? newMaxResultBytes) {
+    maxResultBytes = newMaxResultBytes;
+    return this;
+  }
+
   /// (en) Commit the content and convert it into a query object.
   ///
   /// (ja) 内容を確定してクエリーオブジェクトに変換します。
@@ -745,6 +788,9 @@ class RawQueryBuilder extends QueryBuilder {
       maskValue: maskValue,
       addMissingFields: addMissingFields,
       skipDuplicateKeys: skipDuplicateKeys,
+      withWarnings: withWarnings,
+      resultFields: resultFields,
+      maxResultBytes: maxResultBytes,
       cause: cause,
     );
   }

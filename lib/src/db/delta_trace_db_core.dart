@@ -1,3 +1,8 @@
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
+import 'package:delta_trace_db/src/db/util_result.dart';
+import 'package:delta_trace_db/src/db/util_schema.dart';
+import 'package:delta_trace_db/src/query/util_compare.dart';
+import 'package:delta_trace_db/src/query/util_warning.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:delta_trace_db/delta_trace_db.dart';
@@ -257,7 +262,7 @@ class DeltaTraceDatabase extends CloneableFile {
   /// サーバーサイドでは、この呼び出しの前に正規の呼び出しであるかどうかの
   /// 検証(JWTのチェックや呼び出し元ユーザーの権限のチェック)を行ってください。
   ///
-  /// * [query] : Query, TransactionQuery or Map\<String, dynamic\>.
+  /// * [query] : Query, TransactionQuery, DryRunQuery or Map\<String, dynamic\>.
   /// * [collectionPermissions] : Collection level operation permissions for
   /// the executing user. This is an optional argument for the server,
   /// the key is the target collection name.
@@ -275,10 +280,26 @@ class DeltaTraceDatabase extends CloneableFile {
         query,
         collectionPermissions: collectionPermissions,
       );
+    } else if (query is DryRunQuery) {
+      return executeDryRun(query, collectionPermissions: collectionPermissions);
     } else if (query is Map<String, dynamic>) {
       if (query["className"] == "Query") {
-        return executeQuery(
-          Query.fromDict(query),
+        final Query q = Query.fromDict(query);
+        final QueryResult r = executeQuery(
+          q,
+          collectionPermissions: collectionPermissions,
+        );
+        if (q.withWarnings) {
+          final w = [
+            ...UtilWarning.unknownKeys(query, q.toDict().keys),
+            ...?r.warnings,
+          ];
+          r.warnings = w.isEmpty ? null : w;
+        }
+        return r;
+      } else if (query["className"] == "DryRunQuery") {
+        return executeDryRun(
+          DryRunQuery.fromDict(query),
           collectionPermissions: collectionPermissions,
         );
       } else if (query["className"] == "TransactionQuery") {
@@ -312,6 +333,41 @@ class DeltaTraceDatabase extends CloneableFile {
     Query q, {
     Map<String, Permission>? collectionPermissions,
   }) {
+    final List<Map<String, dynamic>> warnings = [];
+    if (q.withWarnings) {
+      // 更新で項目が増えたり、削除で無くなったりする前に調べる。
+      try {
+        warnings.addAll(
+          UtilQuery.checkPermissions(q, collectionPermissions)
+              ? UtilWarning.check(q, _collections, collectionPermissions)
+              : UtilWarning.notPermitted(q, collectionPermissions ?? {}),
+        );
+      } catch (e, stack) {
+        _logger.severe("Checking for warnings failed", e, stack);
+      }
+    }
+    final QueryResult<T> r = _executeQuery<T>(q, collectionPermissions);
+    if (r.isTruncated && r.result.isEmpty) {
+      warnings.add({
+        "code": "resultTooLarge",
+        "where": "maxResultBytes",
+        "name": "maxResultBytes",
+        "message":
+            "Even the first item is larger than maxResultBytes. "
+            "Select fields with resultFields, or use a larger value.",
+      });
+    }
+    r.warnings = warnings.isEmpty ? null : warnings;
+    return r;
+  }
+
+  /// (en) Executes the query without checking for warnings.
+  ///
+  /// (ja) 警告を調べずに、クエリを実行します。
+  QueryResult<T> _executeQuery<T>(
+    Query q,
+    Map<String, Permission>? collectionPermissions,
+  ) {
     try {
       // パーミッションのチェック。
       if (!UtilQuery.checkPermissions(q, collectionPermissions)) {
@@ -414,6 +470,8 @@ class DeltaTraceDatabase extends CloneableFile {
           r = col.mask(q);
         case EnumQueryType.getKeys:
           r = col.getKeys(q);
+        case EnumQueryType.getSchema:
+          r = _executeGetSchemaQuery<T>(q, collectionPermissions);
         case EnumQueryType.aggregate:
           r = col.aggregate(
             q,
@@ -473,6 +531,7 @@ class DeltaTraceDatabase extends CloneableFile {
         case EnumQueryType.count:
         case EnumQueryType.aggregate:
         case EnumQueryType.getKeys:
+        case EnumQueryType.getSchema:
           return r;
       }
     } on ArgumentError catch (e, stack) {
@@ -502,6 +561,199 @@ class DeltaTraceDatabase extends CloneableFile {
             UtilQuery.missingParameter(q) ?? "executeQuery Unexpected Error",
       );
     }
+  }
+
+  /// (en) Run getSchema query. The examples are included only if the user can
+  /// search the collection.
+  ///
+  /// (ja) getSchemaクエリを実行します。値の例は、利用者がコレクションを検索できる場合だけ
+  /// 含めます。
+  ///
+  /// * [q] : The query.
+  /// * [p] : The permissions of the user.
+  QueryResult<T> _executeGetSchemaQuery<T>(
+    Query q,
+    Map<String, Permission>? p,
+  ) {
+    final List<String> names = [
+      for (final n in _collections.keys)
+        if (q.target == "*"
+            ? p == null ||
+                  (p[n]?.allows.contains(EnumQueryType.getSchema) ?? false)
+            : n == q.target)
+          n,
+    ];
+    final (rows, isTruncated) = UtilResult.toRows(q, [
+      for (final n in names)
+        UtilSchema.collect(
+          n,
+          _collections[n]!.raw,
+          q.limit,
+          p == null || UtilQuery.canRead(n, p),
+        ),
+    ]);
+    int length = 0;
+    for (final n in names) {
+      length += _collections[n]!.length;
+    }
+    return QueryResult<T>(
+      isSuccess: true,
+      target: q.target,
+      type: q.type,
+      result: rows,
+      dbLength: length,
+      updateCount: 0,
+      hitCount: length,
+      isTruncated: isTruncated,
+    );
+  }
+
+  /// (en) Returns what the query would change, without changing the database.
+  /// The query is executed on a copy, so the result is the same as that of the
+  /// real execution. Listeners are not called and serial numbers are not
+  /// consumed. The same permissions as for the real execution are required.
+  /// The changed items are returned only if the user can search the collection.
+  ///
+  /// (ja) データベースを変えずに、クエリで何が変わるかを返します。
+  /// 写しに対して実行するため、結果は本当に実行した場合と同じです。
+  /// リスナーは呼ばれず、連番も進みません。必要な権限は、本当に実行する場合と同じです。
+  /// 変わる要素は、利用者がコレクションを検索できる場合だけ返します。
+  ///
+  /// * [q] : The query to check.
+  /// * [collectionPermissions] : The permissions of the user,
+  /// the same as for [executeQuery].
+  DryRunResult executeDryRun(
+    DryRunQuery q, {
+    Map<String, Permission>? collectionPermissions,
+  }) {
+    final CloneableFile query = q.query;
+    final List<Query> queries = query is TransactionQuery
+        ? query.queries
+        : [query as Query];
+    final Set<String> names = {};
+    bool isMask = false;
+    for (final i in queries) {
+      final MergeQueryParams? m = i.mergeQueryParams;
+      names.addAll([
+        i.target,
+        for (final j in i.joins ?? <AggregateJoin>[]) j.collection,
+        ?i.copyTo,
+        if (m != null) ...[m.base, ...m.source, m.output, ?m.serialBase],
+      ]);
+      if (i.type == EnumQueryType.mask) isMask = true;
+    }
+    final DeltaTraceDatabase db = DeltaTraceDatabase();
+    db._collections.addAll(_collections); // クエリが変えないコレクションは、写さずに参照する。
+    final Map<String, List<Map<String, dynamic>>> copies = {};
+    for (final name in names) {
+      final Collection? col = _collections[name];
+      if (col == null) continue;
+      // 直下の項目だけを変える種類のクエリでは、要素の1階層だけを写せば足りる。
+      copies[name] = [
+        for (final i in col.raw)
+          isMask
+              ? UtilCopy.jsonableDeepCopy(i) as Map<String, dynamic>
+              : <String, dynamic>{...i},
+      ];
+      db._collections[name] = Collection.fromData([
+        ...copies[name]!,
+      ], col.getSerialNum());
+    }
+    final QueryExecutionResult r = db.executeQueryObject(
+      query,
+      collectionPermissions: collectionPermissions,
+    );
+    final List<Map<String, dynamic>> changes = [];
+    if (r.isSuccess) {
+      for (final name in names) {
+        final bool canRead =
+            collectionPermissions == null ||
+            UtilQuery.canRead(name, collectionPermissions);
+        final c = _diff(
+          name,
+          _collections[name],
+          copies[name] ?? [],
+          db._collections[name],
+          canRead ? q.exampleLimit : 0,
+        );
+        if (c != null) changes.add(c);
+      }
+    }
+    return DryRunResult(r, changes);
+  }
+
+  /// (en) Returns the difference made by a dry run, or null if there is none.
+  ///
+  /// (ja) 試し実行で生じた違いを返します。違いが無ければ null を返します。
+  static Map<String, dynamic>? _diff(
+    String name,
+    Collection? old,
+    List<Map<String, dynamic>> copies,
+    Collection? now,
+    int exampleLimit,
+  ) {
+    int added = 0, changed = 0, deleted = 0;
+    final List<Map<String, dynamic>> examples = [];
+    void example(Map<String, dynamic>? before, Map<String, dynamic>? after) {
+      if (examples.length < exampleLimit) {
+        examples.add(
+          UtilCopy.jsonableDeepCopy(<String, dynamic>{
+            "before": before,
+            "after": after,
+          }),
+        );
+      }
+    }
+
+    final List<Map<String, dynamic>> newItems = now?.raw ?? [];
+    final Set<Map<String, dynamic>> rest = Set.identity()..addAll(newItems);
+    for (int i = 0; i < copies.length; i++) {
+      final before = old!.raw[i];
+      if (!rest.contains(copies[i])) {
+        deleted++;
+        example(before, null);
+      } else if (!_isSameItem(before, copies[i])) {
+        changed++;
+        example(before, copies[i]);
+      }
+    }
+    final Set<Map<String, dynamic>> known = Set.identity()..addAll(copies);
+    for (final item in newItems) {
+      if (!known.contains(item)) {
+        added++;
+        example(null, item);
+      }
+    }
+    final bool isCreated = old == null && now != null;
+    final bool isRemoved = old != null && now == null;
+    if (added + changed + deleted == 0 && !isCreated && !isRemoved) return null;
+    return {
+      "collection": name,
+      "added": added,
+      "changed": changed,
+      "deleted": deleted,
+      "isCreated": isCreated,
+      "isRemoved": isRemoved,
+      "examples": examples,
+    };
+  }
+
+  static bool _isSameItem(Map<String, dynamic> a, Map<String, dynamic> b) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      if (!b.containsKey(e.key)) return false;
+      final dynamic v = e.value;
+      final dynamic w = b[e.key];
+      // NaN 同士は同じ値として扱う。
+      if (!identical(v, w) &&
+          !UtilCompare.equals(
+            UtilNonFinite.encode(v, strict: false),
+            UtilNonFinite.encode(w, strict: false),
+          )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// (en) Execute the transaction query.
