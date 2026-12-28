@@ -40,6 +40,8 @@
   Rolling back a transaction is also faster now.
 * `NaN` and infinite values in `dsl_tmp` of `MergeQueryParams` and in `confidence_score` of `Cause` are now also converted to
   valid JSON. Earlier versions cannot restore such values, so if you use them, update both the server and the apps.
+* Improved the description of `start_after` and `end_before` of `Query`: add a field without duplicates, such as an ID, to the end of
+  `sort_obj`. Otherwise, items with the same sort values can be skipped if the specified item was updated or deleted.
 * Added a section about the use by AI to the README.
 
 ## 0.10.1 (2026-12-28)

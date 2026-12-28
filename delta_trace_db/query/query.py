@@ -102,6 +102,10 @@ class Query(CloneableFile):
             This does not work if there are multiple identical objects because it
             compares the object values, and is slightly slower than specifying an
             offset, but it works fine even if new objects are added during the search.
+            If that object was updated or deleted, the position is determined by its
+            values of the sort fields, and other objects with the same values can be
+            skipped. To avoid this, add a field without duplicates, such as an ID, to
+            the end of sort_obj.
         end_before: Optional[Dict[str, Any]]
             Used only with search or getAll types.
             If you pass in a serialized version of a search result
@@ -110,6 +114,7 @@ class Query(CloneableFile):
             This does not work if there are multiple identical objects because it
             compares the object values, and is slightly slower than specifying an
             offset, but it works fine even if new objects are added during the search.
+            If that object was updated or deleted, the same applies as for start_after.
         rename_before: Optional[str]
             Use rename type only.
             The old variable name when querying for a rename.
