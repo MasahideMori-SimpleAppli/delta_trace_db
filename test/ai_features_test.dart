@@ -98,6 +98,30 @@ void main() {
     ]);
   });
 
+  test("warnings do not throw after the change", () {
+    final r =
+        makeDb().executeQueryObject(<String, dynamic>{
+              "className": "Query",
+              "target": "new",
+              "type": "add",
+              "addData": [
+                {"id": 1},
+              ],
+              "withWarnings": true,
+              "maskFields": [1],
+              "limt": 1,
+            })
+            as QueryResult;
+    expect(r.isSuccess, true);
+    expect(codes(r), [
+      [
+        "unknownKey",
+        "limt",
+        ["limit"],
+      ],
+    ]);
+  });
+
   test("warnings do not reveal what is not permitted", () {
     final db = makeDb();
     final update = RawQueryBuilder.update(

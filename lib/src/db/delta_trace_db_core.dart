@@ -285,16 +285,19 @@ class DeltaTraceDatabase extends CloneableFile {
     } else if (query is Map<String, dynamic>) {
       if (query["className"] == "Query") {
         final Query q = Query.fromDict(query);
+        // DBの変更後に例外が出ないよう、警告は実行前に作る。
+        final List<Map<String, dynamic>> warnings = q.withWarnings
+            ? UtilWarning.unknownKeys(
+                query,
+                Query(target: "", type: q.type).toDict().keys,
+              )
+            : [];
         final QueryResult r = executeQuery(
           q,
           collectionPermissions: collectionPermissions,
         );
-        if (q.withWarnings) {
-          final w = [
-            ...UtilWarning.unknownKeys(query, q.toDict().keys),
-            ...?r.warnings,
-          ];
-          r.warnings = w.isEmpty ? null : w;
+        if (warnings.isNotEmpty) {
+          r.warnings = [...warnings, ...?r.warnings];
         }
         return r;
       } else if (query["className"] == "DryRunQuery") {

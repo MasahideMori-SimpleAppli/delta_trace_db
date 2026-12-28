@@ -1,3 +1,8 @@
+## 0.11.1 (2026-12-28)
+
+* Fixed a bug where a query in JSON with `withWarnings` could throw an exception after the DB was changed, if a list
+  that the query type does not use (`maskFields`, `skipDuplicateKeys` or `addData`) had an item of a wrong kind (e.g. `[1]`).
+
 ## 0.11.0 (2026-12-28)
 
 * Conditions in JSON without `value` now fail, the same as in the Python version. Previously, they were compared with null,
