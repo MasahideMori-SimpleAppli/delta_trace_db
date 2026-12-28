@@ -92,4 +92,6 @@ class UtilDuplicate:
             return dict, frozenset((k, UtilDuplicate._to_hashable(v)) for k, v in value.items())
         if isinstance(value, (list, tuple)):
             return list, tuple(UtilDuplicate._to_hashable(v) for v in value)
+        if value != value:
+            return object()  # NaN はどの値とも等しくない。
         return value

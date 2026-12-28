@@ -98,7 +98,11 @@ class Collection(CloneableFile):
             A dictionary made with toDict of this class.
         """
         instance = cls()
-        instance._data = UtilNonFinite.decode_items(UtilCopy.jsonable_deep_copy(src.get("data", [])))
+        # NaN などを表す辞書の1段を深さに数えないように、数値に戻してから調べる。
+        try:
+            instance._data = UtilCopy.jsonable_deep_copy(UtilNonFinite.decode_items(src.get("data", [])))
+        except RecursionError:
+            raise ValueError('Exceeded max allowed nesting depth') from None
         instance._serial_num = src.get("serialNum", 0)
         return instance
 
@@ -114,6 +118,24 @@ class Collection(CloneableFile):
     @override
     def clone(self) -> "Collection":
         return Collection.from_data(UtilCopy.jsonable_deep_copy(self._data), self._serial_num)
+
+    def restore(self, backup: "Collection") -> None:
+        """
+        (en) Restores the contents to those of a copy made with clone. The listeners are kept.
+        This is intended to be called only from DeltaTraceDB, to roll back a transaction.
+        Do not normally use this.
+
+        (ja) cloneで作った写しの内容に戻します。リスナーは維持されます。
+        これはトランザクションの巻き戻しのために、DeltaTraceDBからのみ呼び出されることを想定しています。
+        通常は使用しないでください。
+
+        Parameters
+        ----------
+        backup : Collection
+            The copy. Its contents are moved to this object, so do not use it after this call.
+        """
+        self._data = backup._data
+        self._serial_num = backup._serial_num
 
     @property
     def raw(self) -> List[Dict[str, Any]]:

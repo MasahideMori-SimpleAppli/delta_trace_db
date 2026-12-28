@@ -69,6 +69,26 @@ def test_context():
     assert restored.context == restored.who.context == restored.when.nodes[0].context == context
 
 
+def test_dsl_tmp_and_confidence_score():
+    q = RawQueryBuilder.merge(
+        merge_query_params=MergeQueryParams(
+            base="a", source=[], relation_key="v", source_keys=[], output="o",
+            dsl_tmp={"x": float("nan"), "y": [float("inf")], "z": "base.v"}),
+        cause=Cause(who=Actor(EnumActorType.ai, "a"), when=TemporalTrace(nodes=[]), what="", why="", from_="",
+                    confidence_score=float("nan"))).build()
+    text = json.dumps(q.to_dict(), allow_nan=False)
+    restored = Query.from_dict(json.loads(text))
+    assert json.dumps(restored.to_dict(), allow_nan=False) == text
+    assert restored.cause.confidence_score != restored.cause.confidence_score
+    db = DeltaTraceDatabase()
+    db.execute_query(RawQueryBuilder.add(target="a", raw_add_data=[{"v": 1}]).build())
+    assert db.execute_query(restored).is_success
+    item = db.collection("o").raw[0]
+    assert item["x"] != item["x"]
+    assert item["y"] == [float("inf")]
+    assert item["z"] == 1
+
+
 @pytest.mark.parametrize("v_type", [EnumValueType.auto_, EnumValueType.floatStrict_])
 def test_sort(v_type):
     db = _db([NAN, INF, -INF, 1.5])

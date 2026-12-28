@@ -3,6 +3,8 @@ import pytest
 
 from delta_trace_db import *
 
+NAN = float("nan")
+
 
 def _add(db, data, keys, serial_key=None, must=True, permissions=None):
     q = RawQueryBuilder.add(target="t", raw_add_data=data, serial_key=serial_key, return_data=True,
@@ -17,6 +19,7 @@ def _add(db, data, keys, serial_key=None, must=True, permissions=None):
     ([True], [True, 1, False, 0], [1, 2, 3]),
     ([[1, 2], {"x": 1, "y": 2}], [[1, 2], [2, 1], [True, 2], {"y": 2, "x": 1}, {"x": True, "y": 2}], [1, 2, 4]),
     ([None], [None, None, ""], [0, 1, 2]),
+    ([NAN, [NAN], {"x": NAN}], [NAN, NAN, [NAN], [NAN], {"x": NAN}, {"x": NAN}], [0, 1, 2, 3, 4, 5]),
 ])
 def test_values_are_compared_by_the_auto_rules(existing, values, expected):
     """追加された要素の番号を調べる。Dart版の skip_duplicate_test.dart と同じ結果になる。"""

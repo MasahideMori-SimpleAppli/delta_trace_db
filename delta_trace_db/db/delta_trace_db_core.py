@@ -597,17 +597,17 @@ class DeltaTraceDatabase(CloneableFile):
             # トランザクション付き処理を開始。
             results: List[QueryResult] = []
             try:
-                buff: Dict[str, Dict[str, Any]] = {}
+                buff: Dict[str, Collection] = {}
                 non_exist_targets: set[str] = set()
                 for i in q.queries:
                     if i.target in buff:
                         continue
                     else:
-                        t_collection: Optional[dict[str, Any]] = self.collection_to_dict(i.target)
+                        t_collection = self.find_collection(i.target)
                         if t_collection is not None:
-                            buff[i.target] = t_collection
+                            buff[i.target] = t_collection.clone()
                             # コレクションをトランザクションモードに変更する。
-                            self.collection(i.target).change_transaction_mode(True)
+                            t_collection.change_transaction_mode(True)
                         else:
                             non_exist_targets.add(i.target)
                 try:
@@ -641,7 +641,7 @@ class DeltaTraceDatabase(CloneableFile):
                 return TransactionQueryResult(is_success=False, results=[], error_message="Unexpected Error")
 
     def _rollback_collections(self,
-                              buff: dict[str, dict[str, Any]],
+                              buff: dict[str, Collection],
                               non_exist_targets: set[str],
                               ) -> TransactionQueryResult:
         """
@@ -651,16 +651,18 @@ class DeltaTraceDatabase(CloneableFile):
 
         Parameters
         ----------
-        buff: dict[str, dict[str, Any]]
-            The collection buffer that needs to be undone.
+        buff: dict[str, Collection]
+            The copies of the collections made before the operation.
         non_exist_targets: set[str]
             A list of collections that did not exist before the operation.
         """
         # DBの変更を元に戻す。
-        for key in buff.keys():
-            self.collection_from_dict_keep_listener(key, buff[key])
+        # 利用者が collection() で受け取ったものが古くならないように、オブジェクトは置き換えない。
+        for key, backup in buff.items():
+            col = self.collection(key)
+            col.restore(backup)
             # 念のため確実に false にする。
-            self.collection(key).change_transaction_mode(False)
+            col.change_transaction_mode(False)
         # 操作前に存在しなかったコレクションは削除する。
         for key in non_exist_targets:
             self.remove_collection(key)

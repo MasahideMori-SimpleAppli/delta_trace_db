@@ -1,6 +1,8 @@
 from file_state_manager.cloneable_file import CloneableFile
 from typing import Optional, override
 
+from delta_trace_db.db.util_non_finite import UtilNonFinite
+
 
 class MergeQueryParams(CloneableFile):
     class_name = "MergeQueryParams"
@@ -79,7 +81,7 @@ class MergeQueryParams(CloneableFile):
             relation_key=src.get("relationKey"),
             source_keys=src.get("sourceKeys"),
             output=src.get("output"),
-            dsl_tmp=src.get("dslTmp"),
+            dsl_tmp=UtilNonFinite.decode_map(src.get("dslTmp")),
             serial_base=src.get("serialBase"),
             serial_key=src.get("serialKey"),
         )
@@ -93,7 +95,7 @@ class MergeQueryParams(CloneableFile):
             "source": self.source,
             "relationKey": self.relation_key,
             "sourceKeys": self.source_keys,
-            "dslTmp": self.dsl_tmp,
+            "dslTmp": UtilNonFinite.encode(self.dsl_tmp, strict=False),
             "output": self.output,
             "serialBase": self.serial_base,
             "serialKey": self.serial_key,

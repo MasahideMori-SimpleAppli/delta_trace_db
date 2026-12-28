@@ -76,7 +76,7 @@ class Cause(CloneableFile):
             why=src["why"],
             from_=src["from"],
             context=UtilNonFinite.decode_map(src.get("context")),
-            confidence_score=float(src.get("confidenceScore", 1.0)),
+            confidence_score=float(UtilNonFinite.decode(src.get("confidenceScore", 1.0))),
         )
 
     @override
@@ -96,5 +96,5 @@ class Cause(CloneableFile):
             "why": self.why,
             "from": self.from_,
             "context": UtilNonFinite.encode(self.context),
-            "confidenceScore": self.confidence_score,
+            "confidenceScore": UtilNonFinite.encode(self.confidence_score, strict=False),
         }

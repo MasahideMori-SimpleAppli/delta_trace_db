@@ -3,6 +3,7 @@ from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.db.delta_trace_db_core import DeltaTraceDatabase
 from delta_trace_db.query.nodes.comparison_node import FieldEquals
 from delta_trace_db.query.query_builder import QueryBuilder
+from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.query.transaction_query import TransactionQuery
 
 
@@ -52,3 +53,28 @@ def test_transaction_query2():
     assert db.to_dict() == db_buf
     assert len(DeltaTraceDatabase.from_dict(db_buf).raw) == 0
     assert len(db.raw) == 0
+
+
+def test_collection_stays_valid_after_rollback():
+    """巻き戻しの後も、受け取り済みの Collection がDBのものと同じであることの確認。"""
+    db = DeltaTraceDatabase()
+    add = RawQueryBuilder.add(target='a', raw_add_data=[{"id": -1, "v": {"x": float("nan")}}], serial_key="id").build()
+    db.execute_query(add)
+    col = db.collection('a')
+    notified = []
+    db.add_listener('a', lambda: notified.append(1))
+    before = str(db.to_dict())
+    r = db.execute_transaction_query(TransactionQuery(queries=[
+        add,
+        RawQueryBuilder.mask(target='a', mask_fields=["v.x"], mask_value=0).build(),
+        RawQueryBuilder.clear_add(target='a', raw_add_data=[{"id": -1}], serial_key="id").build(),
+        RawQueryBuilder.delete(target='a', query_node=FieldEquals("id", 99)).build(),
+    ]))
+    assert r.is_success is False
+    assert str(db.to_dict()) == before
+    assert notified == []
+    # 巻き戻しの後の変更は、受け取り済みの Collection にも反映され、通知もされる。
+    db.execute_query(add)
+    assert db.collection('a') is col
+    assert [i["id"] for i in col.raw] == [0, 1]
+    assert notified == [1]

@@ -1,3 +1,15 @@
+## 0.11.0 (unreleased)
+
+* `skip_duplicate_keys`: an item whose key is `NaN` (or a list or dict that contains it) is no longer skipped as a
+  duplicate, because `NaN` is not equal to any value. The Dart version is not affected.
+* Fixed loading a saved database that contains `NaN` or an infinite value at the maximum nesting depth (99 levels).
+  Previously, the data could be saved, but loading the whole database failed.
+* Fixed a `Collection` obtained with `db.collection()` becoming outdated after a failed transaction. The database itself was
+  restored correctly, but the `Collection` kept the canceled changes and did not get later ones.
+  Rolling back a transaction is also faster now.
+* `NaN` and infinite values in `dsl_tmp` of `MergeQueryParams` and in `confidence_score` of `Cause` are now also converted to
+  valid JSON. Earlier versions cannot restore such values, so if you use them, update both the server and the apps.
+
 ## 0.10.1 (2026-12-28)
 
 * `UtilCsv.from_items`: `NaN` and `Infinity` in a dict or list are now written in the same form as in the saved database,

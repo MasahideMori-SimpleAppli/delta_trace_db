@@ -1,13 +1,13 @@
 # coding: utf-8
 import copy
+import json
 
 import pytest
 
 from delta_trace_db import DeltaTraceDatabase, FieldEquals, MergeQueryParams, RawQueryBuilder
 
 
-def _nest(n):
-    v = 1
+def _nest(n, v=1):
     for _ in range(n):
         v = {"d": v}
     return v
@@ -36,3 +36,16 @@ def test_too_deep_value_is_rejected_before_writing(build, limit):
         before = copy.deepcopy(db.to_dict())
         assert db.execute_query(build(depth).build()).is_success is ok
         assert (db.to_dict() == before) is not ok
+
+
+def test_nan_at_the_maximum_depth_can_be_loaded():
+    db = DeltaTraceDatabase()
+    assert db.execute_query(RawQueryBuilder.add(target="a", raw_add_data=[_nest(99, float("nan"))]).build()).is_success
+    saved = json.dumps(db.to_dict())
+    assert json.dumps(DeltaTraceDatabase.from_dict(json.loads(saved)).to_dict()) == saved
+
+
+@pytest.mark.parametrize("depth", [100, 3000])
+def test_loading_too_deep_data_raises_value_error(depth):
+    with pytest.raises(ValueError):
+        DeltaTraceDatabase.from_dict({"collections": {"a": {"data": [_nest(depth)], "serialNum": 0}}})

@@ -376,3 +376,17 @@ def test_merge_empty_base():
     assert db.find_collection("out") is None
     assert merge(False).is_success is True
     assert db.find_collection("out").length == 0
+
+
+def test_merge_with_itself():
+    """base と source が同じコレクションの場合も、NaN はどの値とも結び付かない。"""
+    nan = float("nan")
+    db = DeltaTraceDatabase()
+    db.execute_query(RawQueryBuilder.add(target="base", raw_add_data=[
+        {"id": 0, "key": [nan]}, {"id": 1, "key": {"x": nan}}, {"id": 2, "key": [1]}]).build())
+    r = db.execute_query(RawQueryBuilder.merge(merge_query_params=MergeQueryParams(
+        base="base", source=["base"], relation_key="key", source_keys=["key"], output="out",
+        dsl_tmp={"id": "base.id", "sourceId": "0.id"})).build())
+    assert r.is_success is True
+    assert db.collection("out").raw == [
+        {"id": 0, "sourceId": None}, {"id": 1, "sourceId": None}, {"id": 2, "sourceId": 2}]
