@@ -40,6 +40,8 @@ from delta_trace_db.query.sort.multi_sort import MultiSort
 from delta_trace_db.query.sort.single_sort import SingleSort
 
 # --- query (main) ---
+from delta_trace_db.query.dry_run_query import DryRunQuery
+from delta_trace_db.query.dry_run_result import DryRunResult
 from delta_trace_db.query.enum_query_type import EnumQueryType
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.query import Query
@@ -106,6 +108,8 @@ __all__ = [
     "TransactionQueryResult",
     "UtilQuery",
     "QueryFormatError",
+    "DryRunQuery",
+    "DryRunResult",
     "CsvFormatError",
     "EnumCsvErrorKind",
     "UtilCsv",

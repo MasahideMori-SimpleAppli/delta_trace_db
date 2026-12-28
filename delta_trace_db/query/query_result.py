@@ -7,7 +7,7 @@ from delta_trace_db.query.query_execution_result import QueryExecutionResult
 
 class QueryResult(QueryExecutionResult):
     class_name: str = "QueryResult"
-    version: str = "6"
+    version: str = "7"
 
     def __init__(
         self,
@@ -19,6 +19,9 @@ class QueryResult(QueryExecutionResult):
         update_count: int,
         hit_count: int,
         error_message: Optional[str] = None,
+        warnings: Optional[List[Dict[str, Any]]] = None,
+        is_truncated: bool = False,
+        next_offset: Optional[int] = None,
     ):
         """
         (en) This class stores the query results and additional information from
@@ -63,6 +66,9 @@ class QueryResult(QueryExecutionResult):
 
             - For "getKeys": The list contains one dict, {"keys": [field names]}.
 
+            - For "getSchema": The list contains one dict for each collection.
+              See QueryBuilder.get_schema.
+
             Note: For add/update/delete/mask, the list is only populated if the
             query option [return_data] is set to true.
 
@@ -81,6 +87,14 @@ class QueryResult(QueryExecutionResult):
             The total number of items searched.
         error_message: Optional[str]
             A message that is added only if an error occurs.
+        warnings: Optional[List[Dict[str, Any]]]
+            The probable mistakes in the query, or None if there is none.
+            Only added if with_warnings of the query is true, except for "resultTooLarge".
+        is_truncated: bool
+            If true, some items were left out because of max_result_bytes of the query.
+        next_offset: Optional[int]
+            The offset to get the items that follow, or None if there is none.
+            Only added if max_result_bytes of a search or getAll query is set.
         """
         super().__init__(is_success=is_success)
         self.target: str = target
@@ -90,6 +104,9 @@ class QueryResult(QueryExecutionResult):
         self.update_count: int = update_count
         self.hit_count: int = hit_count
         self.error_message: Optional[str] = error_message
+        self.warnings: Optional[List[Dict[str, Any]]] = warnings
+        self.is_truncated: bool = is_truncated
+        self.next_offset: Optional[int] = next_offset
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "QueryResult":
@@ -102,6 +119,9 @@ class QueryResult(QueryExecutionResult):
             update_count=src["updateCount"],
             hit_count=src["hitCount"],
             error_message=src.get("errorMessage"),
+            warnings=src.get("warnings"),
+            is_truncated=src.get("isTruncated") is True,
+            next_offset=src.get("nextOffset"),
         )
 
     def convert(self, from_dict: Callable) -> List:
@@ -136,4 +156,30 @@ class QueryResult(QueryExecutionResult):
             "updateCount": self.update_count,
             "hitCount": self.hit_count,
             "errorMessage": self.error_message,
+            "warnings": UtilNonFinite.encode(self.warnings),
+            "isTruncated": self.is_truncated,
+            "nextOffset": self.next_offset,
         }
+
+    def to_short_dict(self) -> Dict[str, Any]:
+        """
+        (en) Returns only the parts that have a meaning, e.g. to show the result to an AI
+        whose context is small. It cannot be restored with from_dict.
+
+        (ja) 意味のある部分だけを返します。読める量が少ないAIに結果を渡す場合などに使えます。
+        from_dict では復元できません。
+        """
+        d: Dict[str, Any] = {"isSuccess": self.is_success, "hitCount": self.hit_count}
+        if self.update_count:
+            d["updateCount"] = self.update_count
+        if self.result:
+            d["result"] = UtilNonFinite.encode(self.result)
+        if self.error_message is not None:
+            d["errorMessage"] = self.error_message
+        if self.warnings:
+            d["warnings"] = [w["message"] for w in self.warnings]
+        if self.is_truncated:
+            d["isTruncated"] = True
+        if self.next_offset is not None:
+            d["nextOffset"] = self.next_offset
+        return d

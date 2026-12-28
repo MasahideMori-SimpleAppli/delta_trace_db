@@ -5,6 +5,18 @@
   It is both a `ValueError` and a `KeyError`, so existing code that catches either of them still works.
   If a parameter required by the query type is missing, the error message of the failed result now names it.
 * Queries in JSON can now be shorter: `vType` can be omitted if it is the same as the default.
+* Added the `getSchema` query. It returns the names, types and example values of the fields of a collection, or of all
+  collections. The examples are returned only with the `search` or `searchOne` permission.
+* Added `DryRunQuery`. It returns what a query would change, without changing the database.
+  `UtilQuery.convert_from_json` also accepts it.
+* Added `with_warnings` to `Query`. If true, probable mistakes, such as a field name that does not exist or a value of a different
+  type, are returned in `QueryResult.warnings`. The query is still executed.
+* Added `result_fields` and `max_result_bytes` to `Query`, to return only the specified fields and to limit the size of the result.
+  If items were left out because of the limit, `QueryResult.is_truncated` is true, and `next_offset` is set if the rest can be
+  obtained with `offset`.
+* Added `QueryResult.to_short_dict`, which leaves out the parts that have no meaning, e.g. to show the result to an AI.
+* Earlier versions ignore the new parameters of `Query`, reject `getSchema` and `DryRunQuery`, and cannot load permissions that
+  contain `getSchema`. If you use them, update both the server and the apps.
 * Sorting: a query in JSON with a wrong `vType` in `SingleSort` now fails, the same as in the Dart version. Previously, it was
   silently sorted with `auto_`.
 * `skip_duplicate_keys`: an item whose key is `NaN` (or a list or dict that contains it) is no longer skipped as a

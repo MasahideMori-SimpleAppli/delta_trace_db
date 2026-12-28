@@ -43,6 +43,13 @@ DeltaTraceDB は、AIエージェントやローカルLLMが、専用のコー�
   例: `Query.type: "serch" cannot be used. Did you mean "search"?`  
   このメッセージをAIに返せば、AIが自分でクエリを直せます。
 - **短いクエリ**: `vType` など、既定値と同じ項目は省略できます。
+- **データの下調べ**: `getSchema` のクエリで、項目の名前、型、値の例を調べられます。  
+  値の例には個人情報が含まれることがあります。`getSchema` の権限だけを渡せば、例は返りません。
+- **間違いの警告**: `"withWarnings": true` を付けると、間違いと思われる所を知らせます。  
+  例: `The field "nmae" does not exist. Did you mean "name"?`
+- **小さい結果**: `resultFields` で必要な項目だけを返し、`maxResultBytes` で結果の大きさに上限を付けられます。  
+  `QueryResult.to_short_dict` は、意味のある部分だけを返します。
+- **変更前の確認**: `DryRunQuery` を使うと、データベースを変えずに、クエリで何が変わるかを確かめられます。
 
 ```json
 {"className": "Query", "type": "search", "target": "users",

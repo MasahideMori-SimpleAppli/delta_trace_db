@@ -7,6 +7,7 @@ from delta_trace_db.db.util_duplicate import UtilDuplicate
 from delta_trace_db.db.util_mask import UtilMask
 from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.db.util_paging import UtilPaging
+from delta_trace_db.db.util_result import UtilResult
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
@@ -315,10 +316,10 @@ class Collection(CloneableFile):
             self._data.extend(add_data)
             if q.return_data:
                 added_items.extend(add_data)
+        rows, is_truncated = UtilResult.to_rows(q, added_items)
         if add_data:
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(added_items), len(self._data),
-                           len(add_data), 0)
+        return QueryResult(True, q.target, q.type, rows, len(self._data), len(add_data), 0, is_truncated=is_truncated)
 
     def update(self, q: Query, is_single_target: bool) -> QueryResult:
         """
@@ -352,16 +353,17 @@ class Collection(CloneableFile):
                     break
         # 途中で失敗しても DB が変わらないように、変更の前に値と戻り値を用意する。
         overrides = [UtilCopy.jsonable_deep_copy(q.override_data, depth=1) for _ in targets]
-        result = []
+        result, is_truncated = [], False
         if q.return_data:
             updated = [{**item, **override} for item, override in zip(targets, overrides)]
-            result = UtilCopy.jsonable_deep_copy(self._apply_sort(q=q, pre_r=updated))
+            result, is_truncated = UtilResult.to_rows(q, self._apply_sort(q=q, pre_r=updated))
         for item, override in zip(targets, overrides):
             item.update(override)
         if targets:
             # 要素が空ではないなら通知を発行。
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type, result, len(self._data), len(targets), len(targets))
+        return QueryResult(True, q.target, q.type, result, len(self._data), len(targets), len(targets),
+                           is_truncated=is_truncated)
 
     def delete(self, q: Query) -> QueryResult:
         """
@@ -379,11 +381,13 @@ class Collection(CloneableFile):
         for item in self._data:
             (deleted_items if self._evaluate(item, q.query_node) else rest).append(item)
         # 途中で失敗しても DB が変わらないように、変更の前に戻り値を用意する。
-        result = UtilCopy.jsonable_deep_copy(self._apply_sort(q=q, pre_r=deleted_items)) if q.return_data else []
+        result, is_truncated = (UtilResult.to_rows(q, self._apply_sort(q=q, pre_r=deleted_items))
+                                if q.return_data else ([], False))
         self._data = rest
         if deleted_items:
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type, result, len(self._data), len(deleted_items), len(deleted_items))
+        return QueryResult(True, q.target, q.type, result, len(self._data), len(deleted_items), len(deleted_items),
+                           is_truncated=is_truncated)
 
     def delete_one(self, q: Query) -> QueryResult:
         """
@@ -402,11 +406,11 @@ class Collection(CloneableFile):
                 deleted_items.append(item)
                 del self._data[i]
                 break
+        rows, is_truncated = UtilResult.to_rows(q, deleted_items if q.return_data else [])
         if deleted_items:
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type,
-                           UtilCopy.jsonable_deep_copy(deleted_items) if q.return_data else [],
-                           len(self._data), len(deleted_items), len(deleted_items))
+        return QueryResult(True, q.target, q.type, rows, len(self._data), len(deleted_items), len(deleted_items),
+                           is_truncated=is_truncated)
 
     def search(self, q: Query) -> QueryResult:
         """
@@ -429,14 +433,17 @@ class Collection(CloneableFile):
         r = self._sort_paging_limit(q=q, pre_r=r)
         if r is None:
             return self._position_not_found(q)
+        rows, is_truncated = UtilResult.to_rows(q, r)
         return QueryResult(
             is_success=True,
             target=q.target,
             type_=q.type,
-            result=UtilCopy.jsonable_deep_copy(r),
+            result=rows,
             db_length=len(self._data),
             update_count=0,
             hit_count=hit_count,
+            is_truncated=is_truncated,
+            next_offset=UtilResult.next_offset(q, len(rows), hit_count),
         )
 
     def _sort_paging_limit(self, q: Query, pre_r: List[Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
@@ -542,14 +549,16 @@ class Collection(CloneableFile):
             if self._evaluate(item, q.query_node):
                 r.append(item)
                 break
+        rows, is_truncated = UtilResult.to_rows(q, r)
         return QueryResult(
             is_success=True,
             target=q.target,
             type_=q.type,
-            result=UtilCopy.jsonable_deep_copy(r),
+            result=rows,
             db_length=len(self._data),
             update_count=0,
             hit_count=len(r),
+            is_truncated=is_truncated,
         )
 
     def get_all(self, q: Query) -> QueryResult:
@@ -573,8 +582,10 @@ class Collection(CloneableFile):
         r = self._sort_paging_limit(q=q, pre_r=self._data)
         if r is None:
             return self._position_not_found(q)
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), 0,
-                           len(self._data))
+        rows, is_truncated = UtilResult.to_rows(q, r)
+        return QueryResult(True, q.target, q.type, rows, len(self._data), 0, len(self._data),
+                           is_truncated=is_truncated,
+                           next_offset=UtilResult.next_offset(q, len(rows), len(self._data)))
 
     def conform_to_template(self, q: Query) -> QueryResult:
         """
@@ -638,8 +649,9 @@ class Collection(CloneableFile):
                 r.append(item)
         if self._data:
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r), len(self._data), update_count,
-                           update_count)
+        rows, is_truncated = UtilResult.to_rows(q, r)
+        return QueryResult(True, q.target, q.type, rows, len(self._data), update_count, update_count,
+                           is_truncated=is_truncated)
 
     def mask(self, q: Query) -> QueryResult:
         """
@@ -665,8 +677,8 @@ class Collection(CloneableFile):
         r = UtilMask.mask_items(self._data, q.mask_fields, q.mask_value, q.add_missing_fields)
         if r:
             self.notify_listeners()
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(r) if q.return_data else [],
-                           len(self._data), len(r), len(r))
+        rows, is_truncated = UtilResult.to_rows(q, r if q.return_data else [])
+        return QueryResult(True, q.target, q.type, rows, len(self._data), len(r), len(r), is_truncated=is_truncated)
 
     def get_keys(self, q: Query) -> QueryResult:
         """
@@ -712,12 +724,14 @@ class Collection(CloneableFile):
             # Python の sort は安定ソートなので、Dart版と同じ順になる。
             if q.group_by is not None and q.sort_obj is not None:
                 r.sort(key=functools.cmp_to_key(q.sort_obj.get_comparator()))
+            r, is_truncated = UtilResult.to_rows(q, r)
         except ValueError as e:
             return QueryResult(is_success=False, target=q.target, type_=q.type, result=[],
                                db_length=len(self._data), update_count=0, hit_count=len(items),
                                error_message=str(e))
         return QueryResult(is_success=True, target=q.target, type_=q.type, result=r,
-                           db_length=len(self._data), update_count=0, hit_count=len(items))
+                           db_length=len(self._data), update_count=0, hit_count=len(items),
+                           is_truncated=is_truncated)
 
     def count(self, q: Query) -> QueryResult:
         """
@@ -808,6 +822,7 @@ class Collection(CloneableFile):
             self._data.extend(add_data)
             if q.return_data:
                 added_items.extend(add_data)
+        rows, is_truncated = UtilResult.to_rows(q, added_items)
         self.notify_listeners()
-        return QueryResult(True, q.target, q.type, UtilCopy.jsonable_deep_copy(added_items), len(self._data),
-                           pre_len + len(add_data), pre_len)
+        return QueryResult(True, q.target, q.type, rows, len(self._data), pre_len + len(add_data), pre_len,
+                           is_truncated=is_truncated)

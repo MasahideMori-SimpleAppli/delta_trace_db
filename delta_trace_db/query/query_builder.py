@@ -82,6 +82,9 @@ class QueryBuilder:
         self.mask_value = mask_value
         self.add_missing_fields = add_missing_fields
         self.skip_duplicate_keys = skip_duplicate_keys
+        self.with_warnings: bool = False
+        self.result_fields: Optional[List[str]] = None
+        self.max_result_bytes: Optional[int] = None
 
     @classmethod
     def add(cls, target: str,
@@ -1119,6 +1122,70 @@ class QueryBuilder:
         """
         return cls(target=target, type_=EnumQueryType.getKeys, cause=cause)
 
+    @classmethod
+    def get_schema(cls, target: str = "*", limit: Optional[int] = None,
+                   cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Gets the overview of a collection, or of all collections.
+        QueryResult.result contains one dict for each collection:
+        {"collection", "length" (number of items), "scanned" (number of scanned items),
+        "fields": [{"name", "count" (items that have the field), "types": {type name: number},
+        "examples": [up to 5 different values], "isAllValues" (true if there are no other values)}],
+        "isFieldsTruncated" (true if there are more than 200 fields)}.
+        If permissions are used, "*" returns only the collections with the getSchema permission,
+        and the examples are returned only with the search or searchOne permission.
+        The examples can contain personal information. To leave them out, e.g. before sending
+        the result to an external AI service, execute the query with only the getSchema permission.
+        For a list, only the values directly in it that are not a dict or list are used for
+        "examples" and "isAllValues".
+
+        (ja) コレクションの概要、または全てのコレクションの概要を取得します。
+        QueryResult.result には、コレクションごとに1つの辞書が入ります。
+        権限を使う場合、"*" は getSchema の権限があるコレクションだけを返し、
+        値の例は search または searchOne の権限がある場合だけ返します。
+        値の例には、個人情報が含まれることがあります。外部のAIサービスに渡す場合など、例を
+        含めたくないときは、getSchema の権限だけでクエリを実行してください。
+        リストでは、直下にある、辞書とリスト以外の値だけを "examples" と "isAllValues" の対象にします。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB, or "*" for all collections.
+        limit: Optional[int]
+            The maximum number of items to scan in each collection, not of items to return.
+            They are taken from the whole collection. If None, all items are scanned.
+            To see the first items themselves, use limit of getAll.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+        """
+        return cls(target=target, type_=EnumQueryType.getSchema, limit=limit, cause=cause)
+
+    def set_with_warnings(self, new_with_warnings: bool = True) -> "QueryBuilder":
+        """
+        (en) If true, probable mistakes in the query are returned in QueryResult.warnings.
+        The query is executed even if there are warnings.
+        (ja) True にすると、クエリの間違いと思われるものを QueryResult.warnings で返します。
+        警告がある場合も、クエリは実行されます。
+        """
+        self.with_warnings = new_with_warnings
+        return self
+
+    def set_result_fields(self, new_result_fields: Optional[List[str]]) -> "QueryBuilder":
+        """
+        (en) Sets the fields of the items to return. None returns all fields.
+        (ja) 返す要素の項目を指定します。None なら全ての項目を返します。
+        """
+        self.result_fields = new_result_fields
+        return self
+
+    def set_max_result_bytes(self, new_max_result_bytes: Optional[int]) -> "QueryBuilder":
+        """
+        (en) Sets the maximum size of QueryResult.result (JSON without spaces, in UTF-8).
+        (ja) QueryResult.result の大きさ（空白の無いJSONの、UTF-8でのバイト数）の上限を指定します。
+        """
+        self.max_result_bytes = new_max_result_bytes
+        return self
+
     def set_offset(self, new_offset: Optional[int]) -> "QueryBuilder":
         """
         (en) This method can be used if you want to change only the search position.
@@ -1230,5 +1297,8 @@ class QueryBuilder:
             mask_fields=self.mask_fields,
             mask_value=self.mask_value,
             add_missing_fields=self.add_missing_fields,
-            skip_duplicate_keys=self.skip_duplicate_keys
+            skip_duplicate_keys=self.skip_duplicate_keys,
+            with_warnings=self.with_warnings,
+            result_fields=self.result_fields,
+            max_result_bytes=self.max_result_bytes,
         )

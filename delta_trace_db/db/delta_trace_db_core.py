@@ -7,17 +7,24 @@ from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.db.delta_trace_db_collection import Collection
 from delta_trace_db.db.util_copy import UtilCopy
+from delta_trace_db.db.util_non_finite import UtilNonFinite
+from delta_trace_db.db.util_result import UtilResult
+from delta_trace_db.db.util_schema import UtilSchema
 from delta_trace_db.dsl.merge_source_index import MergeSourceIndex
 from delta_trace_db.dsl.util_dsl_evaluator import UtilDslEvaluator
+from delta_trace_db.query.util_compare import UtilCompare
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.cause.permission import Permission
 from delta_trace_db.query.enum_query_type import EnumQueryType
+from delta_trace_db.query.dry_run_query import DryRunQuery
+from delta_trace_db.query.dry_run_result import DryRunResult
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_execution_result import QueryExecutionResult
 from delta_trace_db.query.query_result import QueryResult
 from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.transaction_query_result import TransactionQueryResult
 from delta_trace_db.query.util_query import UtilQuery
+from delta_trace_db.query.util_warning import UtilWarning
 from delta_trace_db.query.util_csv import CsvFormatError, UtilCsv
 import logging
 
@@ -342,7 +349,7 @@ class DeltaTraceDatabase(CloneableFile):
         Parameters
         ----------
         query : Any
-            Query, TransactionQuery, or Dict.
+            Query, TransactionQuery, DryRunQuery, or Dict.
         collection_permissions: Optional[Dict[str, Permission]]
             Collection level operation permissions for the executing user. This is an optional argument for the server,
             the key is the target collection name. Use null on the frontend, if this is null then everything is allowed.
@@ -357,9 +364,18 @@ class DeltaTraceDatabase(CloneableFile):
                 return self.execute_query(query, collection_permissions=collection_permissions)
             elif isinstance(query, TransactionQuery):
                 return self.execute_transaction_query(query, collection_permissions=collection_permissions)
+            elif isinstance(query, DryRunQuery):
+                return self.execute_dry_run(query, collection_permissions=collection_permissions)
             elif isinstance(query, dict):
                 if query.get("className") == "Query":
-                    return self.execute_query(Query.from_dict(query), collection_permissions=collection_permissions)
+                    q = Query.from_dict(query)
+                    r = self.execute_query(q, collection_permissions=collection_permissions)
+                    if q.with_warnings:
+                        r.warnings = (UtilWarning.unknown_keys(query, q.to_dict()) + (r.warnings or [])) or None
+                    return r
+                elif query.get("className") == "DryRunQuery":
+                    return self.execute_dry_run(DryRunQuery.from_dict(query),
+                                                collection_permissions=collection_permissions)
                 elif query.get("className") == "TransactionQuery":
                     return self.execute_transaction_query(TransactionQuery.from_dict(query),
                                                           collection_permissions=collection_permissions)
@@ -386,6 +402,31 @@ class DeltaTraceDatabase(CloneableFile):
         collection_permissions: Optional[Dict[str, Permission]]
             Collection level operation permissions for the executing user. This is an optional argument for the server,
             the key is the target collection name. Use null on the frontend, if this is null then everything is allowed.
+        """
+        with self._lock:
+            warnings: List[Dict[str, Any]] = []
+            if q.with_warnings:
+                # 更新で項目が増えたり、削除で無くなったりする前に調べる。
+                try:
+                    if UtilQuery.check_permissions(q=q, collection_permissions=collection_permissions):
+                        warnings = UtilWarning.check(q, self._collections, collection_permissions)
+                    else:
+                        warnings = UtilWarning.not_permitted(q, collection_permissions or {})
+                except Exception:
+                    _logger.error("execute_query: Checking for warnings failed", exc_info=True)
+            r = self._execute_query(q, collection_permissions)
+            if r.is_truncated and not r.result:
+                warnings.append({"code": "resultTooLarge", "where": "maxResultBytes", "name": "maxResultBytes",
+                                 "message": "Even the first item is larger than maxResultBytes. "
+                                            "Select fields with resultFields, or use a larger value."})
+            r.warnings = warnings or None
+            return r
+
+    def _execute_query(self, q: Query, collection_permissions: Optional[Dict[str, Permission]]) -> QueryResult:
+        """
+        (en) Executes the query without checking for warnings.
+
+        (ja) 警告を調べずに、クエリを実行します。
         """
         with self._lock:  # 単体クエリもここで排他
             try:
@@ -488,6 +529,8 @@ class DeltaTraceDatabase(CloneableFile):
                         r = col.mask(q)
                     case EnumQueryType.getKeys:
                         r = col.get_keys(q)
+                    case EnumQueryType.getSchema:
+                        r = self._execute_get_schema_query(q, collection_permissions)
                     case EnumQueryType.aggregate:
                         r = col.aggregate(q, join_sources={
                             j.collection: self._collections[j.collection].raw
@@ -557,6 +600,125 @@ class DeltaTraceDatabase(CloneableFile):
                     hit_count=0,
                     error_message=UtilQuery.missing_parameter(q) or "execute_query Unexpected Error",
                 )
+
+    def _execute_get_schema_query(self, q: Query,
+                                  collection_permissions: Optional[Dict[str, Permission]]) -> QueryResult:
+        """
+        (en) Run getSchema query. The examples are included only if the user can search the collection.
+
+        (ja) getSchemaクエリを実行します。値の例は、利用者がコレクションを検索できる場合だけ含めます。
+        """
+        p = collection_permissions
+        if q.target != "*":
+            names = [q.target] if q.target in self._collections else []
+        else:
+            names = [n for n in self._collections
+                     if p is None or (n in p and EnumQueryType.getSchema in p[n].allows)]
+        rows, is_truncated = UtilResult.to_rows(q, [
+            UtilSchema.collect(n, self._collections[n].raw, q.limit, p is None or UtilQuery.can_read(n, p))
+            for n in names])
+        length = sum(self._collections[n].length for n in names)
+        return QueryResult(True, q.target, q.type, rows, length, 0, length, is_truncated=is_truncated)
+
+    def execute_dry_run(self, q: DryRunQuery,
+                        collection_permissions: Optional[Dict[str, Permission]] = None) -> DryRunResult:
+        """
+        (en) Returns what the query would change, without changing the database.
+        The query is executed on a copy, so the result is the same as that of the real
+        execution. Listeners are not called and serial numbers are not consumed.
+        The same permissions as for the real execution are required.
+        The changed items are returned only if the user can search the collection.
+
+        (ja) データベースを変えずに、クエリで何が変わるかを返します。
+        写しに対して実行するため、結果は本当に実行した場合と同じです。
+        リスナーは呼ばれず、連番も進みません。必要な権限は、本当に実行する場合と同じです。
+        変わる要素は、利用者がコレクションを検索できる場合だけ返します。
+
+        Parameters
+        ----------
+        q: DryRunQuery
+            The query to check.
+        collection_permissions: Optional[Dict[str, Permission]]
+            The permissions of the user, the same as for execute_query.
+        """
+        with self._lock:
+            queries = q.query.queries if isinstance(q.query, TransactionQuery) else [q.query]
+            names: Dict[str, None] = {}
+            is_mask = False
+            for i in queries:
+                names.update(dict.fromkeys([i.target] + [j.collection for j in i.joins or []]))
+                if i.copy_to is not None:
+                    names[i.copy_to] = None
+                if i.merge_query_params is not None:
+                    m = i.merge_query_params
+                    names.update(dict.fromkeys([m.base, *m.source, m.output] + (
+                        [m.serial_base] if m.serial_base is not None else [])))
+                is_mask = is_mask or i.type == EnumQueryType.mask
+            db = DeltaTraceDatabase()
+            db._collections = dict(self._collections)  # クエリが変えないコレクションは、写さずに参照する。
+            copies: Dict[str, List[Dict[str, Any]]] = {}
+            for name in names:
+                col = self._collections.get(name)
+                if col is not None:
+                    # 直下の項目だけを変える種類のクエリでは、要素の1階層だけを写せば足りる。
+                    copies[name] = [UtilCopy.jsonable_deep_copy(i) if is_mask else dict(i) for i in col.raw]
+                    db._collections[name] = Collection.from_data(list(copies[name]), col.get_serial_num())
+            r = db.execute_query_object(q.query, collection_permissions=collection_permissions)
+            changes = []
+            if r.is_success:
+                for name in names:
+                    can_read = collection_permissions is None or UtilQuery.can_read(name, collection_permissions)
+                    c = self._diff(name, self._collections.get(name), copies.get(name, []),
+                                   db._collections.get(name), q.example_limit if can_read else 0)
+                    if c is not None:
+                        changes.append(c)
+            return DryRunResult(r, changes)
+
+    @staticmethod
+    def _diff(name: str, old: Optional[Collection], copies: List[Dict[str, Any]], new: Optional[Collection],
+              example_limit: int) -> Optional[Dict[str, Any]]:
+        """
+        (en) Returns the difference made by a dry run, or None if there is none.
+
+        (ja) 試し実行で生じた違いを返します。違いが無ければ None を返します。
+        """
+        count = {"added": 0, "changed": 0, "deleted": 0}
+        examples: List[Dict[str, Any]] = []
+
+        def add(kind: str, before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]]) -> None:
+            count[kind] += 1
+            if len(examples) < example_limit:
+                examples.append(UtilCopy.jsonable_deep_copy({"before": before, "after": after}))
+
+        new_items = new.raw if new is not None else []
+        rest = {id(i) for i in new_items}
+        for before, after in zip(old.raw if old is not None else [], copies):
+            if id(after) not in rest:
+                add("deleted", before, None)
+            elif not DeltaTraceDatabase._is_same_item(before, after):
+                add("changed", before, after)
+        known = {id(i) for i in copies}
+        for item in new_items:
+            if id(item) not in known:
+                add("added", None, item)
+        is_created, is_removed = old is None and new is not None, old is not None and new is None
+        if not any(count.values()) and not is_created and not is_removed:
+            return None
+        return {"collection": name, **count, "isCreated": is_created, "isRemoved": is_removed, "examples": examples}
+
+    @staticmethod
+    def _is_same_item(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+        if len(a) != len(b):
+            return False
+        for k, v in a.items():
+            if k not in b:
+                return False
+            w = b[k]
+            # NaN 同士は同じ値として扱う。
+            if v is not w and not UtilCompare.equals(UtilNonFinite.encode(v, strict=False),
+                                                     UtilNonFinite.encode(w, strict=False)):
+                return False
+        return True
 
     def execute_transaction_query(self, q: TransactionQuery,
                                   collection_permissions: Optional[

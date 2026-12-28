@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 from delta_trace_db.query.cause.permission import Permission
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_format_error import QueryFormatError
+from delta_trace_db.query.dry_run_query import DryRunQuery
 from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.enum_query_type import EnumQueryType
 
@@ -16,16 +17,16 @@ class UtilQuery:
     """
 
     @staticmethod
-    def convert_from_json(src: Dict[str, Any]) -> Query | TransactionQuery:
+    def convert_from_json(src: Dict[str, Any]) -> Query | TransactionQuery | DryRunQuery:
         """
-        (en) Restores a Query or TransactionQuery class from a JSON dict.
+        (en) Restores a Query, TransactionQuery or DryRunQuery class from a JSON dict.
 
-        (ja) JSONのdictから、QueryまたはTransactionQueryクラスを復元します。
+        (ja) JSONのdictから、Query、TransactionQuery、またはDryRunQueryクラスを復元します。
 
         Parameters
         ----------
         src: Dict[str, Any]
-            The dict of Query or TransactionQuery class.
+            The dict of Query, TransactionQuery or DryRunQuery class.
 
         Raises
         ------
@@ -37,6 +38,8 @@ class UtilQuery:
                 return Query.from_dict(src)
             elif src.get("className") == "TransactionQuery":
                 return TransactionQuery.from_dict(src)
+            elif src.get("className") == "DryRunQuery":
+                return DryRunQuery.from_dict(src)
             else:
                 raise ValueError("Unsupported query class")
         except QueryFormatError:
@@ -111,14 +114,14 @@ class UtilQuery:
             if mqp is None:
                 raise ValueError("The merge query must have MergeQueryParams.")
             # base read permission
-            if not UtilQuery._can_read(mqp.base, collection_permissions):
+            if not UtilQuery.can_read(mqp.base, collection_permissions):
                 return False
             # source read permission
             for s in mqp.source:
-                if not UtilQuery._can_read(s, collection_permissions):
+                if not UtilQuery.can_read(s, collection_permissions):
                     return False
             # serial base read permission (optional)
-            if mqp.serial_base is not None and not UtilQuery._can_read(mqp.serial_base, collection_permissions):
+            if mqp.serial_base is not None and not UtilQuery.can_read(mqp.serial_base, collection_permissions):
                 return False
             # output merge permission
             return UtilQuery._is_allowed(mqp.output, EnumQueryType.merge, collection_permissions)
@@ -126,8 +129,11 @@ class UtilQuery:
         if q.type == EnumQueryType.copyCollection:
             if q.copy_to is None:
                 raise ValueError("The copyCollection query must have copy_to.")
-            return (UtilQuery._can_read(q.target, collection_permissions)
+            return (UtilQuery.can_read(q.target, collection_permissions)
                     and UtilQuery._is_allowed(q.copy_to, EnumQueryType.copyCollection, collection_permissions))
+        # getSchema の "*" では、権限のあるコレクションだけを返す。
+        if q.type == EnumQueryType.getSchema and q.target == "*":
+            return True
         # non-merge query
         if q.target not in collection_permissions:
             return False
@@ -135,16 +141,20 @@ class UtilQuery:
         if q.type not in p.allows:
             return False
         # 重複の有無から既存の値を推測できるため、読み取り権限が必要。
-        if q.skip_duplicate_keys is not None and not UtilQuery._can_read(q.target, collection_permissions):
+        if q.skip_duplicate_keys is not None and not UtilQuery.can_read(q.target, collection_permissions):
             return False
         # aggregate の結合先は読み取り権限が必要。
         for j in q.joins or []:
-            if not UtilQuery._can_read(j.collection, collection_permissions):
+            if not UtilQuery.can_read(j.collection, collection_permissions):
                 return False
         return True
 
     @staticmethod
-    def _can_read(collection: str, perms: Dict[str, Permission]) -> bool:
+    def can_read(collection: str, perms: Dict[str, Permission]) -> bool:
+        """
+        (en) Returns whether the search or searchOne permission on the collection is given.
+        (ja) コレクションの search または searchOne の権限があるかどうかを返します。
+        """
         p = perms.get(collection)
         if p is None:
             return False

@@ -28,3 +28,4 @@ class EnumQueryType(Enum):
     copyCollection = "copyCollection"  # copy a collection under a new name. Not allowed in a transaction.
     mask = "mask"  # overwrite the values of the specified fields in all items.
     getKeys = "getKeys"  # read only, get the field names used in all items.
+    getSchema = "getSchema"  # read only, get the overview of a collection, or of all collections with "*".

@@ -15,7 +15,7 @@ from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
 class Query(CloneableFile):
     className: str = "Query"
-    version: str = "11"
+    version: str = "12"
 
     def __init__(self, target: str, type_: EnumQueryType, add_data: Optional[List[Dict[str, Any]]] = None,
                  override_data: Optional[Dict[str, Any]] = None, template: Optional[Dict[str, Any]] = None,
@@ -29,7 +29,9 @@ class Query(CloneableFile):
                  csv_text: Optional[str] = None, joins: Optional[List[AggregateJoin]] = None,
                  group_by: Optional[List[AggregateGroupKey]] = None, copy_to: Optional[str] = None,
                  mask_fields: Optional[List[str]] = None, mask_value: Any = None,
-                 add_missing_fields: bool = True, skip_duplicate_keys: Optional[List[str]] = None):
+                 add_missing_fields: bool = True, skip_duplicate_keys: Optional[List[str]] = None,
+                 with_warnings: bool = False, result_fields: Optional[List[str]] = None,
+                 max_result_bytes: Optional[int] = None):
         """
         (en) This is a query class for DB operations. It is usually built using
         QueryBuilder or RawQueryBuilder.
@@ -165,13 +167,32 @@ class Query(CloneableFile):
             address.city). The serial key cannot be specified. This does not guarantee uniqueness,
             because other queries can still create duplicates. If permissions are used, the search or
             searchOne permission on the target is also required.
+        with_warnings: bool
+            If true, probable mistakes in the query, such as a field name that no item has,
+            are returned in QueryResult.warnings. Field names are checked only if the
+            user has a permission to read them.
+            The query is executed even if there are warnings. Use DryRunQuery to check it first.
+            Unknown keys are reported only for a single query passed to execute_query_object as a
+            dict, and only for the keys directly in the query.
+        result_fields: Optional[List[str]]
+            If set, only these fields of the items are returned. Nested fields can be specified
+            with "." (e.g. address.city). A field that an item does not have is left out.
+            Not valid for aggregate, getKeys and getSchema.
+            This does not replace permissions, because the sender of the query chooses the fields.
+            Include the fields of sort_obj if you use a returned item as start_after or end_before.
+        max_result_bytes: Optional[int]
+            If set, QueryResult.result ends before the item with which it would exceed this size
+            (as JSON without spaces, in UTF-8), and QueryResult.is_truncated becomes true.
+            The other parts of QueryResult are not counted. Not valid for getKeys.
+            Items left out of the result of a delete query cannot be obtained later.
 
         Raises
         ------
         ValueError
             Throws on ValueError if add_data is not a list of dicts, override_data or template is not a dict,
             target, rename_before or rename_after is not a string,
-            or skip_duplicate_keys is not a list of strings.
+            skip_duplicate_keys or result_fields is not a list of strings, result_fields is empty,
+            or max_result_bytes is not an int or is negative.
         """
         super().__init__()
         # 型の違う値がDBに書き込まれないよう、ここで例外にする。
@@ -186,6 +207,11 @@ class Query(CloneableFile):
         if skip_duplicate_keys is not None and not (
                 isinstance(skip_duplicate_keys, list) and all(isinstance(i, str) for i in skip_duplicate_keys)):
             raise ValueError("skip_duplicate_keys must be a list of strs.")
+        if result_fields is not None and not (
+                isinstance(result_fields, list) and result_fields and all(isinstance(i, str) for i in result_fields)):
+            raise ValueError("result_fields must be a list of strs that is not empty.")
+        if max_result_bytes is not None and (type(max_result_bytes) is not int or max_result_bytes < 0):
+            raise ValueError("max_result_bytes must be an int of 0 or greater.")
         self.target = target
         self.type = type_
         self.add_data = add_data
@@ -214,6 +240,9 @@ class Query(CloneableFile):
         self.mask_value = mask_value
         self.add_missing_fields = add_missing_fields
         self.skip_duplicate_keys = skip_duplicate_keys
+        self.with_warnings = with_warnings
+        self.result_fields = result_fields
+        self.max_result_bytes = max_result_bytes
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Query":
@@ -259,6 +288,9 @@ class Query(CloneableFile):
             mask_value=UtilNonFinite.decode(src.get("maskValue")),
             add_missing_fields=src.get("addMissingFields") is not False,
             skip_duplicate_keys=src.get("skipDuplicateKeys"),
+            with_warnings=src.get("withWarnings") is True,
+            result_fields=src.get("resultFields"),
+            max_result_bytes=src.get("maxResultBytes"),
         )
 
     @override
@@ -305,6 +337,9 @@ class Query(CloneableFile):
             "maskValue": UtilNonFinite.encode(self.mask_value),
             "addMissingFields": self.add_missing_fields,
             "skipDuplicateKeys": list(self.skip_duplicate_keys) if self.skip_duplicate_keys is not None else None,
+            "withWarnings": self.with_warnings,
+            "resultFields": list(self.result_fields) if self.result_fields is not None else None,
+            "maxResultBytes": self.max_result_bytes,
             "cause": self.cause.to_dict() if self.cause else None,
         }
 

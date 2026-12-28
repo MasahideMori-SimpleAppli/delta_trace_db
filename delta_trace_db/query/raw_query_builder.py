@@ -470,6 +470,12 @@ class RawQueryBuilder(QueryBuilder):
     def get_keys(cls, target: str, cause: Optional[Cause] = None) -> "RawQueryBuilder":
         return cls(target=target, type_=EnumQueryType.getKeys, cause=cause)
 
+    @classmethod
+    @override
+    def get_schema(cls, target: str = "*", limit: Optional[int] = None,
+                   cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.getSchema, limit=limit, cause=cause)
+
     @override
     def set_offset(self, new_offset: Optional[int]) -> "RawQueryBuilder":
         self.offset = new_offset
@@ -520,5 +526,8 @@ class RawQueryBuilder(QueryBuilder):
             mask_fields=self.mask_fields,
             mask_value=self.mask_value,
             add_missing_fields=self.add_missing_fields,
-            skip_duplicate_keys=self.skip_duplicate_keys
+            skip_duplicate_keys=self.skip_duplicate_keys,
+            with_warnings=self.with_warnings,
+            result_fields=self.result_fields,
+            max_result_bytes=self.max_result_bytes,
         )

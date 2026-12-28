@@ -40,5 +40,8 @@ class QueryExecutionResult(CloneableFile, ABC):
             return QueryResult.from_dict(src)
         elif class_name == "TransactionQueryResult":
             return TransactionQueryResult.from_dict(src)
+        elif class_name == "DryRunResult":
+            from delta_trace_db.query.dry_run_result import DryRunResult
+            return DryRunResult.from_dict(src)
         else:
             raise ValueError("QueryExecutionResult: The object cannot be converted.")
