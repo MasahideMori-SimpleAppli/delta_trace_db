@@ -41,6 +41,7 @@ export 'src/query/raw_query_builder.dart';
 export 'src/query/transaction_query.dart';
 export 'src/query/transaction_query_result.dart';
 export 'src/query/util_csv.dart';
+export 'src/query/util_llm.dart';
 export 'src/query/util_query.dart';
 
 // re-export (decimal_ / rational_ value types)

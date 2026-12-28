@@ -49,6 +49,8 @@ DeltaTraceDB は、AIエージェントやローカルLLMが、専用のコー�
 - **小さい結果**: `resultFields` で必要な項目だけを返し、`maxResultBytes` で結果の大きさに上限を付けられます。  
   `QueryResult.toShortDict` は、意味のある部分だけを返します。
 - **変更前の確認**: `DryRunQuery` を使うと、データベースを変えずに、クエリで何が変わるかを確かめられます。
+- **ローカルLLM向け**: `getSchema` の結果から、`UtilLlm.querySchema` でクエリの JSON Schema を作れます。  
+  出力をこの形に合わせられるLLMなら、存在しない項目名を書けなくなります。`UtilLlm.schemaText` は、プロンプト用の短い文章を作ります。
 
 ```json
 {"className": "Query", "type": "search", "target": "users",

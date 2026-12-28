@@ -57,6 +57,8 @@ Queries are plain JSON, so an AI can write a query, and `executeQueryObject` exe
 - **Small results**: `resultFields` returns only the fields you need, and `maxResultBytes` limits the size of the result.
   `QueryResult.toShortDict` leaves out the parts that have no meaning.
 - **Checking before the change**: `DryRunQuery` returns what a query would change, without changing the database.
+- **For local LLMs**: from the result of `getSchema`, `UtilLlm.querySchema` makes a JSON Schema of the queries. An LLM that can
+  limit its output to it cannot write field names that do not exist. `UtilLlm.schemaText` makes a short text for a prompt.
 
 ```json
 {"className": "Query", "type": "search", "target": "users",

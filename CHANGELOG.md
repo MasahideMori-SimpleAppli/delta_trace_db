@@ -18,6 +18,8 @@
   If items were left out because of the limit, `QueryResult.isTruncated` is true, and `nextOffset` is set if the rest can be
   obtained with `offset`.
 * Added `QueryResult.toShortDict`, which leaves out the parts that have no meaning, e.g. to show the result to an AI.
+* Added `UtilLlm` for local LLMs. From the result of `getSchema`, `querySchema` makes a JSON Schema of the queries (`search`,
+  `aggregate`, `update` and `delete`), and `schemaText` makes a short text for a prompt.
 * Earlier versions ignore the new parameters of `Query`, reject `getSchema` and `DryRunQuery`, and cannot load permissions that
   contain `getSchema`. If you use them, update both the server and the apps.
 * `getSchema` was added to `EnumQueryType`, so a `switch` that covers all values without `default` needs a new case.
