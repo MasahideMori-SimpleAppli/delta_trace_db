@@ -6,6 +6,7 @@ from simple_portable_numeric import EnumRoundingMode
 
 from delta_trace_db.query.aggregate.enum_aggregate_type import EnumAggregateType
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class Aggregation(CloneableFile):
@@ -98,13 +99,15 @@ class Aggregation(CloneableFile):
             A dictionary made with to_dict of this class.
         """
         return cls(
-            type_=EnumAggregateType[src["type"]],
+            type_=QueryFormatError.parse_enum(EnumAggregateType, QueryFormatError.require(src, "type", "Aggregation"),
+                                              "Aggregation.type"),
             field=src.get("field"),
             fields=list(src["fields"]) if src.get("fields") is not None else None,
-            v_type=EnumValueType[src["vType"]],
+            v_type=EnumValueType.floatStrict_ if src.get("vType") is None
+            else QueryFormatError.parse_enum(EnumValueType, src["vType"], "vType"),
             alias=src.get("alias"),
             scale=src.get("scale"),
-            rounding=EnumRoundingMode[src["rounding"]] if src.get("rounding") is not None else None,
+            rounding=QueryFormatError.parse_enum(EnumRoundingMode, src["rounding"], "Aggregation.rounding") if src.get("rounding") is not None else None,
         )
 
     @override

@@ -2,6 +2,7 @@
 from typing import Any, Dict, override
 from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
 from delta_trace_db.query.nodes.query_node import QueryNode
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class AndNode(QueryNode):
@@ -21,7 +22,7 @@ class AndNode(QueryNode):
     @classmethod
     def from_dict(cls, src: Dict[str, Any]):
         from delta_trace_db.query.nodes.query_node import QueryNode
-        return cls([QueryNode.from_dict(dict(e)) for e in src['conditions']])
+        return cls([QueryNode.from_dict(dict(e)) for e in QueryFormatError.require(src, 'conditions', 'QueryNode')])
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -53,7 +54,7 @@ class OrNode(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         from delta_trace_db.query.nodes.query_node import QueryNode
-        return cls([QueryNode.from_dict(dict(e)) for e in src['conditions']])
+        return cls([QueryNode.from_dict(dict(e)) for e in QueryFormatError.require(src, 'conditions', 'QueryNode')])
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -85,7 +86,7 @@ class NotNode(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         from delta_trace_db.query.nodes.query_node import QueryNode
-        return cls(QueryNode.from_dict(dict(src['condition'])))
+        return cls(QueryNode.from_dict(dict(QueryFormatError.require(src, 'condition', 'QueryNode(not_)'))))
 
     @override
     def evaluate(self, data: dict) -> bool:

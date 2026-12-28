@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional, override
 from file_state_manager.cloneable_file import CloneableFile
 
 from delta_trace_db.query.aggregate.enum_aggregate_group_unit import EnumAggregateGroupUnit
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class AggregateGroupKey(CloneableFile):
@@ -79,8 +80,8 @@ class AggregateGroupKey(CloneableFile):
             A dictionary made with to_dict of this class.
         """
         return cls(
-            field=src["field"],
-            unit=EnumAggregateGroupUnit[src["unit"]] if src.get("unit") is not None else None,
+            field=QueryFormatError.require(src, "field", "AggregateGroupKey"),
+            unit=QueryFormatError.parse_enum(EnumAggregateGroupUnit, src["unit"], "AggregateGroupKey.unit") if src.get("unit") is not None else None,
             utc_offset_minutes=src.get("utcOffsetMinutes"),
             week_start=src.get("weekStart"),
             start_month=src.get("startMonth"),

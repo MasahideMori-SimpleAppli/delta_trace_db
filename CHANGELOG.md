@@ -1,5 +1,12 @@
 ## 0.11.0 (unreleased)
 
+* If a query in JSON has a wrong or missing value, the new `QueryFormatError` now says where it is and what can be used instead,
+  e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`. `UtilQuery.convert_from_json` also raises it.
+  It is both a `ValueError` and a `KeyError`, so existing code that catches either of them still works.
+  If a parameter required by the query type is missing, the error message of the failed result now names it.
+* Queries in JSON can now be shorter: `vType` can be omitted if it is the same as the default.
+* Sorting: a query in JSON with a wrong `vType` in `SingleSort` now fails, the same as in the Dart version. Previously, it was
+  silently sorted with `auto_`.
 * `skip_duplicate_keys`: an item whose key is `NaN` (or a list or dict that contains it) is no longer skipped as a
   duplicate, because `NaN` is not equal to any value. The Dart version is not affected.
 * Fixed loading a saved database that contains `NaN` or an infinite value at the maximum nesting depth (99 levels).
@@ -9,6 +16,7 @@
   Rolling back a transaction is also faster now.
 * `NaN` and infinite values in `dsl_tmp` of `MergeQueryParams` and in `confidence_score` of `Cause` are now also converted to
   valid JSON. Earlier versions cannot restore such values, so if you use them, update both the server and the apps.
+* Added a section about the use by AI to the README.
 
 ## 0.10.1 (2026-12-28)
 

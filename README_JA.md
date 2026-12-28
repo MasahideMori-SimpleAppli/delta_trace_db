@@ -34,6 +34,23 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 Python 用のスキル（[skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_docs/tree/main/skills/delta-trace-db-python)）を使うと、
 API を毎回説明しなくても、AI コーディングアシスタントが DeltaTraceDB のコードを正しく書けるようになります。
 
+## AIからの使いやすさ
+
+DeltaTraceDB は、AIエージェントやローカルLLMが、専用のコードを介さずに直接使えるデータベースを目指しています。  
+クエリはただの JSON なので、AIが書いたクエリを `execute_query_object` でそのまま実行できます。
+
+- **直せるエラー**: JSON のクエリに間違いや不足があると、`QueryFormatError` が、その場所と代わりに使える値を示します。  
+  例: `Query.type: "serch" cannot be used. Did you mean "search"?`  
+  このメッセージをAIに返せば、AIが自分でクエリを直せます。
+- **短いクエリ**: `vType` など、既定値と同じ項目は省略できます。
+
+```json
+{"className": "Query", "type": "search", "target": "users",
+ "queryNode": {"type": "equals_", "field": "name", "value": "Taro"}}
+```
+
+サーバーで使う場合は、必ず `collection_permissions` を指定して、AIができる操作を制限してください。
+
 ## クイックスタート
 
 サーバーサイドコードの簡単な例を以下に示します。  

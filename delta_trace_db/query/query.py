@@ -6,6 +6,7 @@ from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.cause.cause import Cause
 from delta_trace_db.db.util_non_finite import UtilNonFinite
+from delta_trace_db.query.query_format_error import QueryFormatError
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.aggregate.aggregation import Aggregation
 from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
@@ -220,8 +221,8 @@ class Query(CloneableFile):
         if "mergeQueryParams" in src and src["mergeQueryParams"] is not None:
             mqp = MergeQueryParams.from_dict(src["mergeQueryParams"])
         return cls(
-            target=src["target"],
-            type_=EnumQueryType[src["type"]],
+            target=QueryFormatError.require(src, "target", "Query"),
+            type_=QueryFormatError.parse_enum(EnumQueryType, QueryFormatError.require(src, "type", "Query"), "Query.type"),
             add_data=UtilNonFinite.decode_items(src.get("addData")),
             override_data=UtilNonFinite.decode_map(src.get("overrideData")),
             template=UtilNonFinite.decode_map(src.get("template")),

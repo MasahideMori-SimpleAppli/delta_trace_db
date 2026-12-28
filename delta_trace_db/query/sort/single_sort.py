@@ -4,6 +4,7 @@ import math
 from datetime import datetime
 from simple_portable_numeric import PortableDecimal, PortableRational
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
+from delta_trace_db.query.query_format_error import QueryFormatError
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
@@ -58,12 +59,10 @@ class SingleSort(AbstractSort):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "SingleSort":
-        field = src["field"]
+        field = QueryFormatError.require(src, "field", "SingleSort")
         is_reversed = src.get("reversed", False)
-        try:
-            v_type = EnumValueType[src.get("vType", "auto_")]
-        except KeyError:
-            v_type = EnumValueType.auto_
+        v_type = (EnumValueType.auto_ if src.get("vType") is None
+                  else QueryFormatError.parse_enum(EnumValueType, src["vType"], "vType"))
         return cls(field=field, reversed_=is_reversed, v_type=v_type,
                    naive_utc_offset_minutes=src.get("naiveUtcOffsetMinutes"))
 

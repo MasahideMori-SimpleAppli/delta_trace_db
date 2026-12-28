@@ -3,6 +3,7 @@ from typing import Any, Dict, Optional
 
 from delta_trace_db.query.cause.permission import Permission
 from delta_trace_db.query.query import Query
+from delta_trace_db.query.query_format_error import QueryFormatError
 from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.enum_query_type import EnumQueryType
 
@@ -38,8 +39,40 @@ class UtilQuery:
                 return TransactionQuery.from_dict(src)
             else:
                 raise ValueError("Unsupported query class")
+        except QueryFormatError:
+            raise
         except Exception:
             raise ValueError("Unsupported object")
+
+    @staticmethod
+    def missing_parameter(q: Query) -> Optional[str]:
+        """
+        (en) Returns a message if a parameter required by the query type is missing.
+        (ja) クエリの種類に必須のパラメータが無い場合に、メッセージを返します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        t = EnumQueryType
+        required = []
+        if q.type in (t.search, t.searchOne, t.update, t.updateOne, t.delete, t.deleteOne):
+            required.append(("queryNode", q.query_node))
+        if q.type in (t.update, t.updateOne):
+            required.append(("overrideData", q.override_data))
+        if q.type in (t.add, t.clearAdd):
+            required.append(("addData", q.add_data))
+        if q.type in (t.addCsv, t.clearAddCsv):
+            required.append(("csvText", q.csv_text))
+        if q.type == t.conformToTemplate:
+            required.append(("template", q.template))
+        if q.type == t.renameField:
+            required += [("renameBefore", q.rename_before), ("renameAfter", q.rename_after)]
+        if q.type == t.mask:
+            required.append(("maskFields", q.mask_fields))
+        missing = [f'"{name}"' for name, value in required if value is None]
+        return f'{", ".join(missing)} is required for {q.type.name}.' if missing else None
 
     @staticmethod
     def check_permissions(q: Query, collection_permissions: Optional[Dict[str, Permission]]) -> bool:

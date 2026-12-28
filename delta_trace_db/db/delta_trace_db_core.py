@@ -543,7 +543,7 @@ class DeltaTraceDatabase(CloneableFile):
                     db_length=-1,
                     update_count=0,
                     hit_count=0,
-                    error_message="execute_query ArgumentError"
+                    error_message=UtilQuery.missing_parameter(q) or "execute_query ArgumentError"
                 )
             except Exception:
                 _logger.error("execute_query Unexpected Error", exc_info=True)
@@ -555,7 +555,7 @@ class DeltaTraceDatabase(CloneableFile):
                     db_length=-1,
                     update_count=0,
                     hit_count=0,
-                    error_message="execute_query Unexpected Error",
+                    error_message=UtilQuery.missing_parameter(q) or "execute_query Unexpected Error",
                 )
 
     def execute_transaction_query(self, q: TransactionQuery,

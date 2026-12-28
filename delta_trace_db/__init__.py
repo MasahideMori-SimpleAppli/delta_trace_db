@@ -45,6 +45,7 @@ from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_builder import QueryBuilder
 from delta_trace_db.query.query_execution_result import QueryExecutionResult
+from delta_trace_db.query.query_format_error import QueryFormatError
 from delta_trace_db.query.query_result import QueryResult
 from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.query.transaction_query import TransactionQuery
@@ -104,6 +105,7 @@ __all__ = [
     "TransactionQuery",
     "TransactionQueryResult",
     "UtilQuery",
+    "QueryFormatError",
     "CsvFormatError",
     "EnumCsvErrorKind",
     "UtilCsv",

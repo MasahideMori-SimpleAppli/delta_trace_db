@@ -6,6 +6,7 @@ from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.query_node import QueryNode
+from delta_trace_db.query.query_format_error import QueryFormatError
 from delta_trace_db.query.util_compare import UtilCompare
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_portable_numeric import UtilPortableNumeric
@@ -51,6 +52,16 @@ def _from_serializable(value: Any, v_type: EnumValueType) -> Any:
     return UtilNonFinite.decode(value)
 
 
+def _require(src: dict, key: str) -> Any:
+    return QueryFormatError.require(src, key, f"QueryNode({src.get('type')})")
+
+
+def _v_type(src: dict) -> EnumValueType:
+    """vType は省略できる（auto_ になる）。"""
+    name = src.get("vType")
+    return EnumValueType.auto_ if name is None else QueryFormatError.parse_enum(EnumValueType, name, "vType")
+
+
 class FieldEquals(QueryNode):
     def __init__(self, field: str, value: Any, v_type: EnumValueType = EnumValueType.auto_,
                  naive_utc_offset_minutes: Optional[int] = None):
@@ -94,9 +105,10 @@ class FieldEquals(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        t = EnumValueType[src['vType']]
-        val = _from_serializable(src['value'], t)
-        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        t = _v_type(src)
+        field = _require(src, 'field')
+        val = _from_serializable(_require(src, 'value'), t)
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -183,9 +195,10 @@ class FieldNotEquals(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        t = EnumValueType[src['vType']]
-        val = _from_serializable(src['value'], t)
-        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        t = _v_type(src)
+        field = _require(src, 'field')
+        val = _from_serializable(_require(src, 'value'), t)
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -275,9 +288,10 @@ class FieldGreaterThan(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        t = EnumValueType[src['vType']]
-        val = _from_serializable(src['value'], t)
-        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        t = _v_type(src)
+        field = _require(src, 'field')
+        val = _from_serializable(_require(src, 'value'), t)
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -368,9 +382,10 @@ class FieldLessThan(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        t = EnumValueType[src['vType']]
-        val = _from_serializable(src['value'], t)
-        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        t = _v_type(src)
+        field = _require(src, 'field')
+        val = _from_serializable(_require(src, 'value'), t)
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -461,9 +476,10 @@ class FieldGreaterThanOrEqual(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        t = EnumValueType[src['vType']]
-        val = _from_serializable(src['value'], t)
-        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        t = _v_type(src)
+        field = _require(src, 'field')
+        val = _from_serializable(_require(src, 'value'), t)
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -555,9 +571,10 @@ class FieldLessThanOrEqual(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        t = EnumValueType[src['vType']]
-        val = _from_serializable(src['value'], t)
-        return cls(src['field'], val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        t = _v_type(src)
+        field = _require(src, 'field')
+        val = _from_serializable(_require(src, 'value'), t)
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -621,7 +638,7 @@ class FieldMatchesRegex(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], src['pattern'])
+        return cls(_require(src, 'field'), _require(src, 'pattern'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -659,7 +676,7 @@ class FieldContains(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], UtilNonFinite.decode(src['value']))
+        return cls(_require(src, 'field'), UtilNonFinite.decode(_require(src, 'value')))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -699,7 +716,7 @@ class FieldIn(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], list(UtilNonFinite.decode(src['values'])))
+        return cls(_require(src, 'field'), list(UtilNonFinite.decode(_require(src, 'values'))))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -734,7 +751,7 @@ class FieldNotIn(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], list(UtilNonFinite.decode(src['values'])))
+        return cls(_require(src, 'field'), list(UtilNonFinite.decode(_require(src, 'values'))))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -769,7 +786,7 @@ class FieldStartsWith(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], src['value'])
+        return cls(_require(src, 'field'), _require(src, 'value'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -805,7 +822,7 @@ class FieldEndsWith(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(src['field'], src['value'])
+        return cls(_require(src, 'field'), _require(src, 'value'))
 
     @override
     def evaluate(self, data: dict) -> bool:

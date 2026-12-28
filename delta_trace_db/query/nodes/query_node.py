@@ -2,6 +2,7 @@
 from abc import ABC, abstractmethod
 from typing import Any, Dict
 from delta_trace_db.query.nodes.enum_node_type import EnumNodeType
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class QueryNode(ABC):
@@ -51,7 +52,8 @@ class QueryNode(ABC):
             FieldGreaterThanOrEqual, FieldLessThanOrEqual, FieldMatchesRegex, FieldContains, FieldStartsWith, \
             FieldEndsWith, \
             FieldIn, FieldNotIn
-        node_type = EnumNodeType[src["type"]]
+        node_type = QueryFormatError.parse_enum(EnumNodeType, QueryFormatError.require(src, "type", "QueryNode"),
+                                                "QueryNode.type")
         match node_type:
             case EnumNodeType.and_:
                 return AndNode.from_dict(src)
