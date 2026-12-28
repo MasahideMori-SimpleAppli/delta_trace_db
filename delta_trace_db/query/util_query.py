@@ -42,7 +42,7 @@ class UtilQuery:
                 return DryRunQuery.from_dict(src)
             else:
                 raise ValueError("Unsupported query class")
-        except QueryFormatError:
+        except ValueError:  # QueryFormatError も含む。理由をそのまま伝える。
             raise
         except Exception:
             raise ValueError("Unsupported object")
@@ -60,7 +60,7 @@ class UtilQuery:
         """
         t = EnumQueryType
         required = []
-        if q.type in (t.search, t.searchOne, t.update, t.updateOne, t.delete, t.deleteOne):
+        if q.type in (t.search, t.searchOne, t.update, t.updateOne, t.delete, t.deleteOne, t.patch, t.patchOne):
             required.append(("queryNode", q.query_node))
         if q.type in (t.update, t.updateOne):
             required.append(("overrideData", q.override_data))
@@ -74,8 +74,38 @@ class UtilQuery:
             required += [("renameBefore", q.rename_before), ("renameAfter", q.rename_after)]
         if q.type == t.mask:
             required.append(("maskFields", q.mask_fields))
+        if q.type in (t.patch, t.patchOne):
+            required.append(("updates", q.updates))
+        if q.type == t.upsert:
+            required += [("addData", q.add_data), ("matchKeys", q.match_keys)]
+        if q.type == t.searchText:
+            required.append(("text", q.text))
         missing = [f'"{name}"' for name, value in required if value is None]
         return f'{", ".join(missing)} is required for {q.type.name}.' if missing else None
+
+    @staticmethod
+    def wrong_kind(q: Query) -> Optional[str]:
+        """
+        (en) Returns a message if the kind of a parameter is wrong, such as a string in limit.
+        Call this if the query failed.
+
+        (ja) limit に文字列が入っているなど、パラメータの種類が違う場合に、メッセージを返します。
+        クエリが失敗した場合に呼び出してください。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        for key, value, kind in (("offset", q.offset, "an integer"), ("limit", q.limit, "an integer"),
+                                 ("csvText", q.csv_text, "a string"), ("serialKey", q.serial_key, "a string"),
+                                 ("maskFields", q.mask_fields, "a list of strings")):
+            if value is not None:
+                try:
+                    QueryFormatError.check_kind(value, kind, f"Query.{key}")
+                except QueryFormatError as e:
+                    return str(e)
+        return None
 
     @staticmethod
     def check_permissions(q: Query, collection_permissions: Optional[Dict[str, Permission]]) -> bool:

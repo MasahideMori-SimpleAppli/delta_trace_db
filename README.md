@@ -56,6 +56,10 @@ Queries are plain JSON, so an AI can write a query, and `execute_query_object` e
 - **Small results**: `resultFields` returns only the fields you need, and `maxResultBytes` limits the size of the result.
   `QueryResult.to_short_dict` leaves out the parts that have no meaning.
 - **Checking before the change**: `DryRunQuery` returns what a query would change, without changing the database.
+- **Small changes**: `patch` changes only parts of the items, such as a nested field, a number or the end of a list, and
+  `upsert` overwrites the items that have the same keys and adds the others.
+- **Search by words**: `searchText` returns the closest items first, even if the way of writing is a little different
+  (e.g. 取り消し and 取消). Words with the same meaning can be joined with `|`, such as `undo|cancel`.
 - **For local LLMs**: from the result of `getSchema`, `UtilLlm.query_schema` makes a JSON Schema of the queries. An LLM that can
   limit its output to it cannot write field names that do not exist. `UtilLlm.schema_text` makes a short text for a prompt.
 

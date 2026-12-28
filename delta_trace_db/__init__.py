@@ -43,6 +43,7 @@ from delta_trace_db.query.sort.single_sort import SingleSort
 from delta_trace_db.query.dry_run_query import DryRunQuery
 from delta_trace_db.query.dry_run_result import DryRunResult
 from delta_trace_db.query.enum_query_type import EnumQueryType
+from delta_trace_db.query.field_update import EnumFieldUpdateType, FieldUpdate
 from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_builder import QueryBuilder
@@ -98,7 +99,9 @@ __all__ = [
     "MultiSort",
     "SingleSort",
     ## query main
+    "EnumFieldUpdateType",
     "EnumQueryType",
+    "FieldUpdate",
     "MergeQueryParams",
     "Query",
     "QueryBuilder",

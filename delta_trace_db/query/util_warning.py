@@ -12,11 +12,12 @@ from delta_trace_db.query.query import Query
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_name import UtilName
 
-_NODE_TYPES = (T.update, T.updateOne, T.delete, T.deleteOne, T.search, T.searchOne, T.aggregate)
-_CREATE_TYPES = (T.add, T.addCsv, T.clearAdd, T.clearAddCsv)
+_NODE_TYPES = (T.update, T.updateOne, T.delete, T.deleteOne, T.search, T.searchOne, T.aggregate,
+               T.patch, T.patchOne, T.searchText)
+_CREATE_TYPES = (T.add, T.addCsv, T.clearAdd, T.clearAddCsv, T.upsert)
 _COMPARE = (FieldEquals, FieldNotEquals, FieldGreaterThan, FieldLessThan, FieldGreaterThanOrEqual,
             FieldLessThanOrEqual)
-_READ_TYPES = (T.search, T.searchOne, T.getAll, T.getKeys, T.getSchema)
+_READ_TYPES = (T.search, T.searchOne, T.getAll, T.getKeys, T.getSchema, T.searchText)
 _MAX_FIELDS = 50  # 1つのクエリで調べる名前の数の上限
 _MAX_AVAILABLE = 20  # 近い名前が無い場合に示す名前の数の上限
 
@@ -157,6 +158,12 @@ class UtilWarning:
             add("sortObj", [s.field for s in getattr(q.sort_obj, "sort_orders", [q.sort_obj])])
         if q.type in (T.add, T.addCsv):
             add("skipDuplicateKeys", q.skip_duplicate_keys or [])
+        if q.type in (T.patch, T.patchOne):
+            add("updates", [u.field for u in q.updates or []])
+        if q.type == T.upsert:
+            add("matchKeys", q.match_keys or [])
+        if q.type == T.searchText:
+            add("textFields", q.text_fields or [])
         if q.type == T.mask:
             add("maskFields", q.mask_fields or [])
         if q.type == T.aggregate:
@@ -170,7 +177,7 @@ class UtilWarning:
         tops: Dict[str, str] = {}
         if q.type in (T.update, T.updateOne):
             tops = {k: "overrideData" for k in q.override_data or {}}
-        elif q.type in (T.add, T.addCsv):
+        elif q.type in (T.add, T.addCsv, T.upsert):
             tops = {k: "addData" for item in q.add_data or [] for k in item}
         elif q.type == T.conformToTemplate:
             tops = {k: "template" for k in q.template or {}}
@@ -200,7 +207,10 @@ class UtilWarning:
         r = []
         if left_paths or left_tops:
             keys = UtilField.collect_keys(items)
+            writes = {u.field for u in q.updates or [] if u.type.name not in ("remove_", "removeValues_")}
             for f, w in left_paths.items():
+                if w == "updates" and f in writes and not UtilName.similar(f, keys):
+                    continue  # 新しい項目を足す操作
                 r.append(UtilWarning._unknown("unknownField", "field", w, f, keys))
             top_keys = [k for k in keys if "." not in k]
             for f, w in left_tops.items():

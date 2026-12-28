@@ -468,6 +468,7 @@ class DeltaTraceDatabase(CloneableFile):
                     EnumQueryType.addCsv,
                     EnumQueryType.clearAdd,
                     EnumQueryType.clearAddCsv,
+                    EnumQueryType.upsert,
                 )
                 col = self._collections.get(q.target)
                 if col is None:
@@ -540,6 +541,14 @@ class DeltaTraceDatabase(CloneableFile):
                         r = col.add_all(q)
                     case EnumQueryType.clearAddCsv:
                         r = col.clear_add(q)
+                    case EnumQueryType.patch:
+                        r = col.patch(q, is_single_target=False)
+                    case EnumQueryType.patchOne:
+                        r = col.patch(q, is_single_target=True)
+                    case EnumQueryType.upsert:
+                        r = col.upsert(q)
+                    case EnumQueryType.searchText:
+                        r = col.search_text(q)
                 # must_affect_at_least_oneの判定。
                 if q.type in (
                         EnumQueryType.add,
@@ -556,7 +565,10 @@ class DeltaTraceDatabase(CloneableFile):
                         EnumQueryType.addCsv,
                         EnumQueryType.clearAddCsv,
                         EnumQueryType.copyCollection,
-                        EnumQueryType.mask
+                        EnumQueryType.mask,
+                        EnumQueryType.patch,
+                        EnumQueryType.patchOne,
+                        EnumQueryType.upsert
                 ):
                     if q.must_affect_at_least_one and r.update_count == 0 and r.is_success:
                         if q.type == EnumQueryType.merge:
@@ -586,7 +598,7 @@ class DeltaTraceDatabase(CloneableFile):
                     db_length=-1,
                     update_count=0,
                     hit_count=0,
-                    error_message=UtilQuery.missing_parameter(q) or "execute_query ArgumentError"
+                    error_message=UtilQuery.missing_parameter(q) or UtilQuery.wrong_kind(q) or "execute_query ArgumentError"
                 )
             except Exception:
                 _logger.error("execute_query Unexpected Error", exc_info=True)
@@ -598,7 +610,7 @@ class DeltaTraceDatabase(CloneableFile):
                     db_length=-1,
                     update_count=0,
                     hit_count=0,
-                    error_message=UtilQuery.missing_parameter(q) or "execute_query Unexpected Error",
+                    error_message=UtilQuery.missing_parameter(q) or UtilQuery.wrong_kind(q) or "execute_query Unexpected Error",
                 )
 
     def _execute_get_schema_query(self, q: Query,
@@ -644,7 +656,7 @@ class DeltaTraceDatabase(CloneableFile):
         with self._lock:
             queries = q.query.queries if isinstance(q.query, TransactionQuery) else [q.query]
             names: Dict[str, None] = {}
-            is_mask = False
+            is_nested = False
             for i in queries:
                 names.update(dict.fromkeys([i.target] + [j.collection for j in i.joins or []]))
                 if i.copy_to is not None:
@@ -653,7 +665,7 @@ class DeltaTraceDatabase(CloneableFile):
                     m = i.merge_query_params
                     names.update(dict.fromkeys([m.base, *m.source, m.output] + (
                         [m.serial_base] if m.serial_base is not None else [])))
-                is_mask = is_mask or i.type == EnumQueryType.mask
+                is_nested = is_nested or i.type in (EnumQueryType.mask, EnumQueryType.patch, EnumQueryType.patchOne)
             db = DeltaTraceDatabase()
             db._collections = dict(self._collections)  # クエリが変えないコレクションは、写さずに参照する。
             copies: Dict[str, List[Dict[str, Any]]] = {}
@@ -661,7 +673,7 @@ class DeltaTraceDatabase(CloneableFile):
                 col = self._collections.get(name)
                 if col is not None:
                     # 直下の項目だけを変える種類のクエリでは、要素の1階層だけを写せば足りる。
-                    copies[name] = [UtilCopy.jsonable_deep_copy(i) if is_mask else dict(i) for i in col.raw]
+                    copies[name] = [UtilCopy.jsonable_deep_copy(i) if is_nested else dict(i) for i in col.raw]
                     db._collections[name] = Collection.from_data(list(copies[name]), col.get_serial_num())
             r = db.execute_query_object(q.query, collection_permissions=collection_permissions)
             changes = []

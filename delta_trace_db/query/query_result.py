@@ -22,6 +22,7 @@ class QueryResult(QueryExecutionResult):
         warnings: Optional[List[Dict[str, Any]]] = None,
         is_truncated: bool = False,
         next_offset: Optional[int] = None,
+        scores: Optional[List[float]] = None,
     ):
         """
         (en) This class stores the query results and additional information from
@@ -69,7 +70,13 @@ class QueryResult(QueryExecutionResult):
             - For "getSchema": The list contains one dict for each collection.
               See QueryBuilder.get_schema.
 
-            Note: For add/update/delete/mask, the list is only populated if the
+            - For "patch" and "patchOne": The list contains updated objects.
+
+            - For "upsert": The list contains overwritten and added objects.
+
+            - For "searchText": The list contains matched objects, the closest one first.
+
+            Note: For add/update/delete/mask/patch/upsert, the list is only populated if the
             query option [return_data] is set to true.
 
         db_length: int
@@ -83,8 +90,10 @@ class QueryResult(QueryExecutionResult):
             if the target collection already exists, the result will be 1.
             if a non-existent collection is specified the result will be 0.
             When issuing a copyCollection query, the result will be 1 if copied.
+            For upsert, this is the number of overwritten and added items.
         hit_count: int
             The total number of items searched.
+            For upsert, this is the number of overwritten items.
         error_message: Optional[str]
             A message that is added only if an error occurs.
         warnings: Optional[List[Dict[str, Any]]]
@@ -94,7 +103,9 @@ class QueryResult(QueryExecutionResult):
             If true, some items were left out because of max_result_bytes of the query.
         next_offset: Optional[int]
             The offset to get the items that follow, or None if there is none.
-            Only added if max_result_bytes of a search or getAll query is set.
+            Only added if max_result_bytes of a search, getAll or searchText query is set.
+        scores: Optional[List[float]]
+            How close each item of result is, only for searchText. 1.0 if everything was found.
         """
         super().__init__(is_success=is_success)
         self.target: str = target
@@ -107,6 +118,7 @@ class QueryResult(QueryExecutionResult):
         self.warnings: Optional[List[Dict[str, Any]]] = warnings
         self.is_truncated: bool = is_truncated
         self.next_offset: Optional[int] = next_offset
+        self.scores: Optional[List[float]] = scores
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "QueryResult":
@@ -122,6 +134,7 @@ class QueryResult(QueryExecutionResult):
             warnings=src.get("warnings"),
             is_truncated=src.get("isTruncated") is True,
             next_offset=src.get("nextOffset"),
+            scores=[float(i) for i in src["scores"]] if src.get("scores") is not None else None,
         )
 
     def convert(self, from_dict: Callable) -> List:
@@ -159,6 +172,7 @@ class QueryResult(QueryExecutionResult):
             "warnings": UtilNonFinite.encode(self.warnings),
             "isTruncated": self.is_truncated,
             "nextOffset": self.next_offset,
+            "scores": list(self.scores) if self.scores is not None else None,
         }
 
     def to_short_dict(self) -> Dict[str, Any]:
@@ -174,6 +188,8 @@ class QueryResult(QueryExecutionResult):
             d["updateCount"] = self.update_count
         if self.result:
             d["result"] = UtilNonFinite.encode(self.result)
+        if self.scores:
+            d["scores"] = list(self.scores)
         if self.error_message is not None:
             d["errorMessage"] = self.error_message
         if self.warnings:

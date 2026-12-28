@@ -8,6 +8,8 @@ from delta_trace_db.db.util_mask import UtilMask
 from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.db.util_paging import UtilPaging
 from delta_trace_db.db.util_result import UtilResult
+from delta_trace_db.db.util_text import TextSearch, collect_text
+from delta_trace_db.query.field_update import FieldUpdate
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_result import QueryResult
@@ -364,6 +366,142 @@ class Collection(CloneableFile):
             self.notify_listeners()
         return QueryResult(True, q.target, q.type, result, len(self._data), len(targets), len(targets),
                            is_truncated=is_truncated)
+
+    def patch(self, q: Query, is_single_target: bool) -> QueryResult:
+        """
+        (en) Changes parts of the objects that match the query, by FieldUpdate.
+        If one of the updates cannot be applied, the operation fails and nothing is changed.
+
+        (ja) クエリーにマッチするオブジェクトの一部を、FieldUpdate で変更します。
+        変更できないものがあれば失敗し、何も変わりません。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        is_single_target: bool
+            If true, the target is single object.
+        """
+        if q.updates is None:
+            raise ValueError("updates is required.")
+        targets = []
+        for item in self._data:
+            if self._evaluate(item, q.query_node):
+                targets.append(item)
+                if is_single_target:
+                    break
+        # 途中で失敗しても DB が変わらないように、変更の前に写しと戻り値を用意する。
+        patched = [UtilCopy.jsonable_deep_copy(item) for item in targets]
+        try:
+            for item in patched:
+                FieldUpdate.apply(item, q.updates)
+        except ValueError as e:
+            return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0, str(e))
+        result, is_truncated = UtilResult.to_rows(q, patched) if q.return_data else ([], False)
+        for item, new_item in zip(targets, patched):
+            item.clear()
+            item.update(new_item)
+        if targets:
+            self.notify_listeners()
+        return QueryResult(True, q.target, q.type, result, len(self._data), len(targets), len(targets),
+                           is_truncated=is_truncated)
+
+    def upsert(self, q: Query) -> QueryResult:
+        """
+        (en) Overwrites the objects whose values of the matchKeys are equal, and adds the others.
+
+        (ja) matchKeys の値が等しいオブジェクトを上書きし、無いものは追加します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        def fail(message: str) -> QueryResult:
+            return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0, message)
+
+        if q.add_data is None or q.match_keys is None:
+            raise ValueError("addData and matchKeys are required.")
+        if q.serial_key in q.match_keys:
+            return fail("matchKeys must not contain the serialKey.")
+        items = UtilCopy.jsonable_deep_copy(q.add_data)
+        if q.serial_key is not None and any(q.serial_key not in i for i in items):
+            return fail("The target serialKey does not exist")
+        index, bad = UtilDuplicate.find_same(items, self._data, q.match_keys)
+        if bad is not None:
+            return fail(bad)
+        # 途中で失敗しても DB が変わらないように、変更の前に写しと戻り値を用意する。
+        old: Dict[int, Dict[str, Any]] = {}
+        added: List[Dict[str, Any]] = []
+        rows: List[Dict[str, Any]] = []
+        serial_num = self._serial_num
+        for item, (existing, first) in zip(items, index):
+            if existing is None and first is None:
+                if q.serial_key is not None:
+                    item[q.serial_key] = serial_num
+                    serial_num += 1
+                added.append(item)
+                rows.append(item)
+                continue
+            if first is not None:
+                row = items[first] if index[first][0] is None else old[index[first][0]]
+            else:
+                row = old[existing] = dict(self._data[existing])
+                rows.append(row)
+            row.update({k: v for k, v in item.items() if k != q.serial_key})
+        result, is_truncated = UtilResult.to_rows(q, rows) if q.return_data else ([], False)
+        for i, row in old.items():
+            self._data[i].update(row)
+        self._data.extend(added)
+        self._serial_num = serial_num
+        if rows:
+            self.notify_listeners()
+        return QueryResult(True, q.target, q.type, result, len(self._data), len(rows), len(old),
+                           is_truncated=is_truncated)
+
+    def search_text(self, q: Query) -> QueryResult:
+        """
+        (en) Finds objects by words, and returns the closest ones first.
+
+        (ja) 言葉でオブジェクトを探し、近い順に返します。
+
+        Parameters
+        ----------
+        q: Query
+            The query.
+        """
+        if q.text is None:
+            raise ValueError("text is required.")
+        for name, value in (("offset", q.offset), ("limit", q.limit)):
+            if value is not None and value < 0:
+                raise ValueError(f"{name} must be 0 or greater.")
+        search = TextSearch(q.text)
+        if not search.words:
+            return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0, "text has no words to look for.")
+        items = self._data if q.query_node is None else [i for i in self._data if self._evaluate(i, q.query_node)]
+        found = []
+        for start in range(0, len(items), 1000):
+            part = items[start:start + 1000]
+            texts = []
+            for item in part:
+                out: List[str] = []
+                for v in item.values() if q.text_fields is None else [
+                        UtilField.get_nested_field_value(item, f) for f in q.text_fields]:
+                    collect_text(v, out)
+                texts.append("\n".join(out))
+            found += [part[i] for i in search.add(texts)]
+        ranked = [(found[i], score) for i, score in search.ranked()]
+        if q.sort_obj is not None:  # 点が同じものだけを並べ替える
+            compare = q.sort_obj.get_comparator()
+            ranked.sort(key=functools.cmp_to_key(lambda a, b: compare(a[0], b[0])))
+            ranked.sort(key=lambda r: -r[1])
+        page = ranked[q.offset or 0:]
+        if q.limit is not None:
+            page = page[:q.limit]
+        rows, is_truncated = UtilResult.to_rows(q, [i for i, _ in page])
+        return QueryResult(True, q.target, q.type, rows, len(self._data), 0, len(ranked), is_truncated=is_truncated,
+                           next_offset=UtilResult.next_offset(q, len(rows), len(ranked)),
+                           scores=[score for _, score in page[:len(rows)]])
 
     def delete(self, q: Query) -> QueryResult:
         """

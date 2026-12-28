@@ -2,6 +2,7 @@
 from typing import Any, Dict, List, Optional, override
 from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.query.enum_query_type import EnumQueryType
+from delta_trace_db.query.field_update import FieldUpdate
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.cause.cause import Cause
@@ -11,6 +12,18 @@ from delta_trace_db.query.merge_query_params import MergeQueryParams
 from delta_trace_db.query.aggregate.aggregation import Aggregation
 from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
 from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
+
+# JSONのクエリの、項目の種類。違う場合に実行が失敗するもの（limit など）は、UtilQuery.wrong_kind で調べる。
+_KINDS = (
+    ("target", "a string"), ("addData", "a list of maps"), ("overrideData", "a map"),
+    ("template", "a map"), ("queryNode", "a map"), ("sortObj", "a map"),
+    ("renameBefore", "a string"), ("renameAfter", "a string"), ("mergeQueryParams", "a map"),
+    ("aggregations", "a list of maps"), ("joins", "a list of maps"), ("groupBy", "a list of maps"),
+    ("skipDuplicateKeys", "a list of strings"), ("resultFields", "a list of strings"),
+    ("maxResultBytes", "an integer"), ("updates", "a list of maps"),
+    ("matchKeys", "a list of strings"), ("text", "a string"), ("textFields", "a list of strings"),
+    ("cause", "a map"),
+)
 
 
 class Query(CloneableFile):
@@ -31,7 +44,9 @@ class Query(CloneableFile):
                  mask_fields: Optional[List[str]] = None, mask_value: Any = None,
                  add_missing_fields: bool = True, skip_duplicate_keys: Optional[List[str]] = None,
                  with_warnings: bool = False, result_fields: Optional[List[str]] = None,
-                 max_result_bytes: Optional[int] = None):
+                 max_result_bytes: Optional[int] = None, updates: Optional[List[FieldUpdate]] = None,
+                 match_keys: Optional[List[str]] = None, text: Optional[str] = None,
+                 text_fields: Optional[List[str]] = None):
         """
         (en) This is a query class for DB operations. It is usually built using
         QueryBuilder or RawQueryBuilder.
@@ -185,6 +200,17 @@ class Query(CloneableFile):
             (as JSON without spaces, in UTF-8), and QueryResult.is_truncated becomes true.
             The other parts of QueryResult are not counted. Not valid for getKeys.
             Items left out of the result of a delete query cannot be obtained later.
+        updates: Optional[List[FieldUpdate]]
+            Use patch and patchOne types only. The changes of the fields, applied in order.
+        match_keys: Optional[List[str]]
+            Use upsert type only. An existing item whose values of all these keys are equal to those of
+            an item in add_data is overwritten. Nested fields can be specified with ".".
+        text: Optional[str]
+            Use searchText type only. The words to look for.
+            Words with the same meaning can be joined with "|", such as "undo|cancel".
+        text_fields: Optional[List[str]]
+            Use searchText type only. The fields to look in. If None, all fields are used.
+            Nested fields can be specified with ".".
 
         Raises
         ------
@@ -192,7 +218,8 @@ class Query(CloneableFile):
             Throws on ValueError if add_data is not a list of dicts, override_data or template is not a dict,
             target, rename_before or rename_after is not a string,
             skip_duplicate_keys or result_fields is not a list of strings, result_fields is empty,
-            or max_result_bytes is not an int or is negative.
+            max_result_bytes is not an int or is negative, updates is not a list of FieldUpdates,
+            match_keys or text_fields is not a list of strings or is empty, or text is not a string.
         """
         super().__init__()
         # 型の違う値がDBに書き込まれないよう、ここで例外にする。
@@ -212,6 +239,15 @@ class Query(CloneableFile):
             raise ValueError("result_fields must be a list of strs that is not empty.")
         if max_result_bytes is not None and (type(max_result_bytes) is not int or max_result_bytes < 0):
             raise ValueError("max_result_bytes must be an int of 0 or greater.")
+        if updates is not None and not (
+                isinstance(updates, list) and updates and all(isinstance(i, FieldUpdate) for i in updates)):
+            raise ValueError("updates must be a list of FieldUpdates that is not empty.")
+        for name, value in (("match_keys", match_keys), ("text_fields", text_fields)):
+            if value is not None and not (
+                    isinstance(value, list) and value and all(isinstance(i, str) for i in value)):
+                raise ValueError(f"{name} must be a list of strs that is not empty.")
+        if text is not None and not isinstance(text, str):
+            raise ValueError("text must be a str.")
         self.target = target
         self.type = type_
         self.add_data = add_data
@@ -243,15 +279,24 @@ class Query(CloneableFile):
         self.with_warnings = with_warnings
         self.result_fields = result_fields
         self.max_result_bytes = max_result_bytes
+        self.updates = updates
+        self.match_keys = match_keys
+        self.text = text
+        self.text_fields = text_fields
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Query":
+        target = QueryFormatError.require(src, "target", "Query")
+        type_ = QueryFormatError.parse_enum(EnumQueryType, QueryFormatError.require(src, "type", "Query"), "Query.type")
+        for key, kind in _KINDS:
+            if src.get(key):  # 空の値は、省略と同じように扱われる。
+                QueryFormatError.check_kind(src[key], kind, f"Query.{key}")
         mqp = None
         if "mergeQueryParams" in src and src["mergeQueryParams"] is not None:
             mqp = MergeQueryParams.from_dict(src["mergeQueryParams"])
         return cls(
-            target=QueryFormatError.require(src, "target", "Query"),
-            type_=QueryFormatError.parse_enum(EnumQueryType, QueryFormatError.require(src, "type", "Query"), "Query.type"),
+            target=target,
+            type_=type_,
             add_data=UtilNonFinite.decode_items(src.get("addData")),
             override_data=UtilNonFinite.decode_map(src.get("overrideData")),
             template=UtilNonFinite.decode_map(src.get("template")),
@@ -291,6 +336,12 @@ class Query(CloneableFile):
             with_warnings=src.get("withWarnings") is True,
             result_fields=src.get("resultFields"),
             max_result_bytes=src.get("maxResultBytes"),
+            updates=[FieldUpdate.from_dict(e) for e in src["updates"]]
+            if src.get("updates") is not None
+            else None,
+            match_keys=src.get("matchKeys"),
+            text=src.get("text"),
+            text_fields=src.get("textFields"),
         )
 
     @override
@@ -340,6 +391,10 @@ class Query(CloneableFile):
             "withWarnings": self.with_warnings,
             "resultFields": list(self.result_fields) if self.result_fields is not None else None,
             "maxResultBytes": self.max_result_bytes,
+            "updates": [e.to_dict() for e in self.updates] if self.updates is not None else None,
+            "matchKeys": list(self.match_keys) if self.match_keys is not None else None,
+            "text": self.text,
+            "textFields": list(self.text_fields) if self.text_fields is not None else None,
             "cause": self.cause.to_dict() if self.cause else None,
         }
 

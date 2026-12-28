@@ -2,6 +2,7 @@
 from typing import Any, Dict, List, Optional, override
 
 from delta_trace_db.query.enum_query_type import EnumQueryType
+from delta_trace_db.query.field_update import FieldUpdate
 from delta_trace_db.query.query_builder import QueryBuilder
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
@@ -44,6 +45,10 @@ class RawQueryBuilder(QueryBuilder):
             mask_value: Any = None,
             add_missing_fields: bool = True,
             skip_duplicate_keys: Optional[List[str]] = None,
+            updates: Optional[List[FieldUpdate]] = None,
+            match_keys: Optional[List[str]] = None,
+            text: Optional[str] = None,
+            text_fields: Optional[List[str]] = None,
     ):
         super().__init__(
             target=target,
@@ -72,6 +77,10 @@ class RawQueryBuilder(QueryBuilder):
             mask_value=mask_value,
             add_missing_fields=add_missing_fields,
             skip_duplicate_keys=skip_duplicate_keys,
+            updates=updates,
+            match_keys=match_keys,
+            text=text,
+            text_fields=text_fields,
         )
         self.raw_add_data = raw_add_data
         self.template = template
@@ -476,6 +485,40 @@ class RawQueryBuilder(QueryBuilder):
                    cause: Optional[Cause] = None) -> "RawQueryBuilder":
         return cls(target=target, type_=EnumQueryType.getSchema, limit=limit, cause=cause)
 
+    @classmethod
+    @override
+    def patch(cls, target: str, query_node: QueryNode, updates: List[FieldUpdate],
+              return_data: bool = False, must_affect_at_least_one: bool = True,
+              cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.patch, query_node=query_node, updates=updates,
+                   return_data=return_data, must_affect_at_least_one=must_affect_at_least_one, cause=cause)
+
+    @classmethod
+    @override
+    def patch_one(cls, target: str, query_node: QueryNode, updates: List[FieldUpdate],
+                  return_data: bool = False, must_affect_at_least_one: bool = True,
+                  cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.patchOne, query_node=query_node, updates=updates,
+                   return_data=return_data, must_affect_at_least_one=must_affect_at_least_one, cause=cause)
+
+    @classmethod
+    @override
+    def upsert(cls, target: str, raw_add_data: List[Dict[str, Any]], match_keys: List[str],
+               serial_key: Optional[str] = None, return_data: bool = False,
+               must_affect_at_least_one: bool = True, cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.upsert, raw_add_data=raw_add_data, match_keys=match_keys,
+                   serial_key=serial_key, return_data=return_data,
+                   must_affect_at_least_one=must_affect_at_least_one, cause=cause)
+
+    @classmethod
+    @override
+    def search_text(cls, target: str, text: str, text_fields: Optional[List[str]] = None,
+                    query_node: Optional[QueryNode] = None, sort_obj: Optional[AbstractSort] = None,
+                    offset: Optional[int] = None, limit: Optional[int] = None,
+                    cause: Optional[Cause] = None) -> "RawQueryBuilder":
+        return cls(target=target, type_=EnumQueryType.searchText, text=text, text_fields=text_fields,
+                   query_node=query_node, sort_obj=sort_obj, offset=offset, limit=limit, cause=cause)
+
     @override
     def set_offset(self, new_offset: Optional[int]) -> "RawQueryBuilder":
         self.offset = new_offset
@@ -530,4 +573,8 @@ class RawQueryBuilder(QueryBuilder):
             with_warnings=self.with_warnings,
             result_fields=self.result_fields,
             max_result_bytes=self.max_result_bytes,
+            updates=self.updates,
+            match_keys=self.match_keys,
+            text=self.text,
+            text_fields=self.text_fields,
         )

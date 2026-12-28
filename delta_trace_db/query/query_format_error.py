@@ -1,10 +1,17 @@
 # coding: utf-8
 from enum import Enum
-from typing import Any, Dict, List, Type, TypeVar
+from typing import Any, Callable, Dict, List, Type, TypeVar
 
 from delta_trace_db.query.util_name import UtilName
 
 _E = TypeVar("_E", bound=Enum)
+_KINDS: Dict[str, Callable[[Any], bool]] = {
+    "an integer": lambda v: isinstance(v, int),
+    "a string": lambda v: isinstance(v, str),
+    "a map": lambda v: isinstance(v, dict),
+    "a list of maps": lambda v: isinstance(v, list) and all(isinstance(i, dict) for i in v),
+    "a list of strings": lambda v: isinstance(v, list) and all(isinstance(i, str) for i in v),
+}
 
 
 class QueryFormatError(ValueError, KeyError):
@@ -69,3 +76,11 @@ class QueryFormatError(ValueError, KeyError):
         similar = UtilName.similar(key, list(src))
         hint = f" Rename {UtilName.quote(similar[:1])} to it." if similar else ""
         raise QueryFormatError(where, key, similar, f'{where}: "{key}" is required.{hint}')
+
+    @staticmethod
+    def check_kind(value: Any, kind: str, where: str) -> None:
+        """
+        (en) Raises an exception if the value is not of the kind. (ja) 値の種類が違う場合に、例外にします。
+        """
+        if not _KINDS[kind](value):
+            raise QueryFormatError(where, None, [], f"{where}: must be {kind}.")

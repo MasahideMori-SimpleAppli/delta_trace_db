@@ -51,6 +51,53 @@ class UtilDuplicate:
         return result
 
     @staticmethod
+    def find_same(items: List[Dict[str, Any]], existing: List[Dict[str, Any]],
+                  keys: List[str]) -> Tuple[List[Tuple[Optional[int], Optional[int]]], Optional[str]]:
+        """
+        (en) For the upsert query. For each item, returns the index of the existing item whose values of
+        all keys are equal, and that of the first earlier item in items that has the same values.
+        The second return value is an error message if they cannot be decided.
+
+        (ja) upsert クエリ用です。要素ごとに、全てのキーの値が等しい既存の要素の位置と、
+        items の中で先にある、同じ値を持つ最初の要素の位置を返します。
+        決められない場合は、2つ目の戻り値がエラーの文になります。
+
+        Parameters
+        ----------
+        items: List[Dict[str, Any]]
+            The items to write.
+        existing: List[Dict[str, Any]]
+            The items that already exist.
+        keys: List[str]
+            The keys to compare. Nested fields can be specified with ".".
+        """
+        first: Dict[Any, int] = {}
+        values = []
+        for i, item in enumerate(items):
+            v = UtilDuplicate._key_values(item, keys)
+            if v is None or any(UtilDuplicate._has_nan(UtilField.get_nested_field_value(item, k)) for k in keys):
+                return [], f"addData[{i}] must have a value for all of the matchKeys ({', '.join(keys)})."
+            values.append(v)
+            first.setdefault(v, i)
+        found: Dict[int, int] = {}
+        for n, item in enumerate(existing):
+            i = first.get(UtilDuplicate._key_values(item, keys))
+            if i is not None:
+                if i in found:
+                    return [], (f"Two or more items match the matchKeys of addData[{i}]. "
+                                "Delete the duplicates first, or use other matchKeys.")
+                found[i] = n
+        return [(found.get(first[v]), first[v] if first[v] != i else None) for i, v in enumerate(values)], None
+
+    @staticmethod
+    def _has_nan(value: Any) -> bool:
+        if isinstance(value, dict):
+            return any(UtilDuplicate._has_nan(v) for v in value.values())
+        if isinstance(value, list):
+            return any(UtilDuplicate._has_nan(v) for v in value)
+        return value != value
+
+    @staticmethod
     def _key_values(item: Dict[str, Any], keys: List[str]) -> Optional[Tuple[Any, ...]]:
         """
         (en) Returns the values of the keys, or None if one is missing or None.

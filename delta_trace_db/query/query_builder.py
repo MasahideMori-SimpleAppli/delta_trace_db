@@ -3,6 +3,7 @@ from typing import List, Dict, Optional, Any
 
 from delta_trace_db.query.cause.cause import Cause
 from delta_trace_db.query.enum_query_type import EnumQueryType
+from delta_trace_db.query.field_update import FieldUpdate
 from delta_trace_db.query.query import Query
 from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.query.nodes.query_node import QueryNode
@@ -42,7 +43,11 @@ class QueryBuilder:
                  mask_fields: Optional[List[str]] = None,
                  mask_value: Any = None,
                  add_missing_fields: bool = True,
-                 skip_duplicate_keys: Optional[List[str]] = None):
+                 skip_duplicate_keys: Optional[List[str]] = None,
+                 updates: Optional[List[FieldUpdate]] = None,
+                 match_keys: Optional[List[str]] = None,
+                 text: Optional[str] = None,
+                 text_fields: Optional[List[str]] = None):
         """
         (en) A builder class for easily constructing queries.
         In addition to constructors for creating each query,
@@ -82,6 +87,10 @@ class QueryBuilder:
         self.mask_value = mask_value
         self.add_missing_fields = add_missing_fields
         self.skip_duplicate_keys = skip_duplicate_keys
+        self.updates = updates
+        self.match_keys = match_keys
+        self.text = text
+        self.text_fields = text_fields
         self.with_warnings: bool = False
         self.result_fields: Optional[List[str]] = None
         self.max_result_bytes: Optional[int] = None
@@ -1160,6 +1169,147 @@ class QueryBuilder:
         """
         return cls(target=target, type_=EnumQueryType.getSchema, limit=limit, cause=cause)
 
+    @classmethod
+    def patch(cls, target: str, query_node: QueryNode, updates: List[FieldUpdate],
+              return_data: bool = False, must_affect_at_least_one: bool = True,
+              cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Changes parts of all items that match the condition, such as adding to a number or a list,
+        or writing one nested field. Everything else in the items stays as it is.
+        If a change cannot be applied to one of the items (e.g. append_ to a number),
+        the query fails and nothing is changed.
+        Unlike update, it can also remove fields (remove_), so it needs the patch permission.
+
+        (ja) 条件に合う全ての要素の、一部だけを変更します。数への加算、リストへの追加、ネストした項目
+        1つの書き換えなどができ、他の部分は変わりません。1件でも変更できないものがあれば
+        （数値への append_ など）、クエリは失敗し、何も変わりません。
+        update と違って項目を消すこともできるため（remove_）、patch の権限が必要です。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        query_node: QueryNode
+            The condition of the items to change.
+        updates: List[FieldUpdate]
+            The changes, applied in order.
+        return_data: bool
+            If true, return the changed objs.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as failed if it affects 0 objects.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+        """
+        return cls(target=target, type_=EnumQueryType.patch, query_node=query_node, updates=updates,
+                   return_data=return_data, must_affect_at_least_one=must_affect_at_least_one, cause=cause)
+
+    @classmethod
+    def patch_one(cls, target: str, query_node: QueryNode, updates: List[FieldUpdate],
+                  return_data: bool = False, must_affect_at_least_one: bool = True,
+                  cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) The same as patch, but only the first item that matches is changed.
+
+        (ja) patch と同じですが、条件に合う最初の1件だけを変更します。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        query_node: QueryNode
+            The condition of the item to change.
+        updates: List[FieldUpdate]
+            The changes, applied in order.
+        return_data: bool
+            If true, return the changed objs.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as failed if it affects 0 objects.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+        """
+        return cls(target=target, type_=EnumQueryType.patchOne, query_node=query_node, updates=updates,
+                   return_data=return_data, must_affect_at_least_one=must_affect_at_least_one, cause=cause)
+
+    @classmethod
+    def upsert(cls, target: str, add_data: List[CloneableFile], match_keys: List[str],
+               serial_key: Optional[str] = None, return_data: bool = False,
+               must_affect_at_least_one: bool = True, cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) For each item, if there is an item whose values of all match_keys are equal, its fields are
+        overwritten with those of the given item (the serial_key is kept). Otherwise, the item is added.
+        In the result, hit_count is the number of the existing items that match the match_keys (all of them
+        are overwritten), and update_count is that of the written items, so update_count - hit_count is that
+        of the added items. A dict in a field is replaced as a whole. To change only a part of it, use patch.
+        The query fails and changes nothing if a match key is missing,
+        None or NaN, or if two or more items already have the same keys.
+
+        (ja) 要素ごとに、match_keys の値が全て等しい要素があれば、渡した項目で上書きします（serial_key は
+        変えません）。無ければ追加します。結果の hit_count は match_keys が一致した既存の要素の数（全て
+        上書きされます）、update_count は書き込んだ数で、update_count - hit_count が追加した数です。
+        項目の値が辞書の場合は、丸ごと置き換わります。一部だけを変えるには、patch を使ってください。
+        match_keys の項目が無いか、None か NaN の場合と、合う要素が既に2件以上ある場合は
+        失敗し、何も変わりません。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        add_data: List[CloneableFile]
+            The items to write.
+        match_keys: List[str]
+            The keys that identify an item. Nested fields can be specified with ".".
+        serial_key: Optional[str]
+            If not null, a unique serial number is assigned to this key of the added items.
+        return_data: bool
+            If true, return the changed objs.
+        must_affect_at_least_one: bool
+            If true, the operation will be marked as failed if it affects 0 objects.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+        """
+        return cls(target=target, type_=EnumQueryType.upsert, add_data=add_data, match_keys=match_keys,
+                   serial_key=serial_key, return_data=return_data,
+                   must_affect_at_least_one=must_affect_at_least_one, cause=cause)
+
+    @classmethod
+    def search_text(cls, target: str, text: str, text_fields: Optional[List[str]] = None,
+                    query_node: Optional[QueryNode] = None, sort_obj: Optional[AbstractSort] = None,
+                    offset: Optional[int] = None, limit: Optional[int] = None,
+                    cause: Optional[Cause] = None) -> "QueryBuilder":
+        """
+        (en) Searches by words, and returns the closest items first. Upper and lower case, full and
+        half width, and hiragana and katakana are not distinguished. Not all of the words have to be
+        found, and rare words count more. QueryResult.scores has a value of up to 1.0 for each item.
+        All items are scanned. It compares characters, not meanings, so "京都" also finds "東京都".
+
+        (ja) 言葉で探し、近い順に返します。大文字と小文字、全角と半角、ひらがなとカタカナは区別しません。
+        全ての言葉が無くても見つかり、珍しい言葉ほど重く数えます。QueryResult.scores に、要素ごとの点
+        （最大 1.0）が入ります。全ての要素を走査します。意味ではなく文字を比べるため、「京都」で
+        「東京都」も見つかります。
+
+        Parameters
+        ----------
+        target: str
+            The collection name in DB.
+        text: str
+            The words to look for. A sentence can also be used.
+            Words with the same meaning can be joined with "|", such as "undo|cancel".
+        text_fields: Optional[List[str]]
+            The fields to look in. If None, all strings in the items are used, including nested ones.
+        query_node: Optional[QueryNode]
+            Only the items that match this condition are searched.
+        sort_obj: Optional[AbstractSort]
+            The order of the items with the same score. If None, items with shorter texts come first.
+        offset: Optional[int]
+            The number of items to skip.
+        limit: Optional[int]
+            The maximum number of items to return. hit_count is the number without this limit.
+        cause: Optional[Cause]
+            Optional metadata for auditing or logging.
+        """
+        return cls(target=target, type_=EnumQueryType.searchText, text=text, text_fields=text_fields,
+                   query_node=query_node, sort_obj=sort_obj, offset=offset, limit=limit, cause=cause)
+
     def set_with_warnings(self, new_with_warnings: bool = True) -> "QueryBuilder":
         """
         (en) If true, probable mistakes in the query are returned in QueryResult.warnings.
@@ -1301,4 +1451,8 @@ class QueryBuilder:
             with_warnings=self.with_warnings,
             result_fields=self.result_fields,
             max_result_bytes=self.max_result_bytes,
+            updates=self.updates,
+            match_keys=self.match_keys,
+            text=self.text,
+            text_fields=self.text_fields,
         )

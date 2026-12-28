@@ -4,6 +4,9 @@
   e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`. `UtilQuery.convert_from_json` also raises it.
   It is both a `ValueError` and a `KeyError`, so existing code that catches either of them still works.
   If a parameter required by the query type is missing, the error message of the failed result now names it.
+* If a value in a query in JSON is of a wrong kind (e.g. a string in `limit`), the error now says which one, e.g.
+  `Query.limit: must be an integer.`. `UtilQuery.convert_from_json` now also keeps the reason of other errors; previously, it was
+  always `Unsupported object`. The type of the exception is the same.
 * Queries in JSON can now be shorter: `vType` can be omitted if it is the same as the default.
 * Added the `getSchema` query. It returns the names, types and example values of the fields of a collection, or of all
   collections. The examples are returned only with the `search` or `searchOne` permission.
@@ -15,10 +18,17 @@
   If items were left out because of the limit, `QueryResult.is_truncated` is true, and `next_offset` is set if the rest can be
   obtained with `offset`.
 * Added `QueryResult.to_short_dict`, which leaves out the parts that have no meaning, e.g. to show the result to an AI.
+* Added the `patch` and `patchOne` queries. They change only parts of the items with `FieldUpdate`: writing or removing a
+  field (also a nested one), adding to a number, and adding to or removing from a list.
+* Added the `upsert` query. It overwrites the items whose values of the `match_keys` are equal, and adds the others.
+* Added the `searchText` query. It searches by words, and returns the closest items first. The scores are in
+  `QueryResult.scores`.
+* These types need their own permissions. For example, `patch` is not allowed with the `update` permission, because it can
+  also remove fields.
 * Added `UtilLlm` for local LLMs. From the result of `getSchema`, `query_schema` makes a JSON Schema of the queries (`search`,
   `aggregate`, `update` and `delete`), and `schema_text` makes a short text for a prompt.
-* Earlier versions ignore the new parameters of `Query`, reject `getSchema` and `DryRunQuery`, and cannot load permissions that
-  contain `getSchema`. If you use them, update both the server and the apps.
+* Earlier versions ignore the new parameters of `Query`, reject the new query types and `DryRunQuery`, and cannot load
+  permissions that contain the new types. If you use them, update both the server and the apps.
 * Sorting: a query in JSON with a wrong `vType` in `SingleSort` now fails, the same as in the Dart version. Previously, it was
   silently sorted with `auto_`.
 * `skip_duplicate_keys`: an item whose key is `NaN` (or a list or dict that contains it) is no longer skipped as a
