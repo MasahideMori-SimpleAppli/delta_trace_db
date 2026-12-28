@@ -44,8 +44,9 @@ final RegExp _kinds = RegExp(
 final RegExp _okurigana = RegExp("^[$_kanji]+[$_hira]\$", unicode: true);
 final RegExp _space = RegExp(r"\s+");
 final RegExp _bar = RegExp("[|｜]");
+// 先頭の条件が無いと、漢字が長く続くときに、時間が長さの2乗になる。
 final RegExp _compound = RegExp(
-  "[$_kanji]+(?:[$_okuri][$_kanji]+)+[$_okuri]?",
+  "(?<![$_kanji])[$_kanji]+(?:[$_okuri][$_kanji]+)+[$_okuri]?",
   unicode: true,
 );
 final RegExp _joined = RegExp(
@@ -53,13 +54,25 @@ final RegExp _joined = RegExp(
   unicode: true,
 );
 final RegExp _oneKanji = RegExp("[$_kanji]", unicode: true);
-final RegExp _edge = RegExp(r"^[.\-_]+|[.\-_]+$");
 
 bool _isAscii(String s) {
   for (int i = 0; i < s.length; i++) {
     if (s.codeUnitAt(i) > 0x7F) return false;
   }
   return true;
+}
+
+/// 両端の . - _ を取り除く。正規表現で探すと、時間が長さの2乗になる。
+String _trimMarks(String s) {
+  int start = 0;
+  int end = s.length;
+  while (start < end && ".-_".contains(s[start])) {
+    start++;
+  }
+  while (end > start && ".-_".contains(s[end - 1])) {
+    end--;
+  }
+  return s.substring(start, end);
 }
 
 /// (en) Removes the differences of upper and lower case, full and half width,
@@ -218,7 +231,7 @@ List<TextTarget> splitText(String text) {
     return c == null ? m[0]! : String.fromCharCode(c.codeUnitAt(0) + 0x60);
   });
   for (final RegExpMatch c in _chunk.allMatches(joined)) {
-    final String chunk = c[0]!.replaceAll(_edge, "");
+    final String chunk = _trimMarks(c[0]!);
     final String whole = normalizeText(chunk);
     if (whole.isEmpty) continue;
     final int n = out.length;

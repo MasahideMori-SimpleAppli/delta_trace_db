@@ -434,12 +434,18 @@ void main() {
 
   test("searchText with a long text", () {
     // 時間が長さの2乗になると、このテストは終わらない。
-    final r =
-        _db([
-          {"t": "あああ"},
-        ]).executeQuery(
-          RawQueryBuilder.searchText(target: "c", text: "あ" * 200000).build(),
-        );
-    expect(r.isSuccess, true);
+    final db = _db([
+      {"t": "あああ"},
+    ]);
+    for (final text in [
+      "あ" * 200000,
+      "${"漢" * 200000}abc",
+      "あ${"_" * 200000}あ",
+    ]) {
+      final r = db.executeQuery(
+        RawQueryBuilder.searchText(target: "c", text: text).build(),
+      );
+      expect(r.isSuccess, true);
+    }
   });
 }

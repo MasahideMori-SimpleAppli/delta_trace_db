@@ -388,4 +388,48 @@ void main() {
     final r = run(22);
     expect((r.result.length, r.isTruncated, r.nextOffset), (0, true, null));
   });
+
+  test("maxResultBytes counts doubles the same as the Python version", () {
+    // Python版のテストと同じ値。
+    const values = [
+      1e16,
+      1.5e20,
+      1e21,
+      1e-4,
+      1.5e-5,
+      1e-6,
+      1e-7,
+      1.5e-10,
+      -1e16,
+      0.0,
+      1e300,
+      1.5,
+    ];
+    const sizes = [19, 23, 5, 6, 8, 8, 4, 7, 20, 3, 6, 3];
+    for (int i = 0; i < values.length; i++) {
+      final db = DeltaTraceDatabase()
+        ..executeQuery(
+          RawQueryBuilder.add(
+            target: "c",
+            rawAddData: [
+              {"v": values[i]},
+            ],
+          ).build(),
+        );
+      int n(int bytes) => db
+          .executeQuery(
+            RawQueryBuilder.getAll(
+              target: "c",
+            ).setMaxResultBytes(bytes).build(),
+          )
+          .result
+          .length;
+      // [{"v":}] は8文字
+      expect(
+        (n(sizes[i] + 7), n(sizes[i] + 8)),
+        (0, 1),
+        reason: "${values[i]}",
+      );
+    }
+  });
 }

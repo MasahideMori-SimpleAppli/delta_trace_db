@@ -1,3 +1,9 @@
+## 0.11.2 (2026-12-29)
+
+* Fixed a bug where `searchText` took a very long time (proportional to the square of the length) if the text had a long run of kanji,
+  or a long run of `_`, `-` or `.`.
+* Improved the documentation on `maxResultBytes`.
+
 ## 0.11.1 (2026-12-28)
 
 * Fixed a bug where a query in JSON with `withWarnings` could throw an exception after the DB was changed, if a list
