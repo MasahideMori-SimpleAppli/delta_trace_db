@@ -1,4 +1,4 @@
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-12-28)
 
 * Conditions in JSON without `value` now fail, the same as in the Python version. Previously, they were compared with null,
   so a `delete` query could also delete the items that do not have the field.
@@ -45,6 +45,7 @@
 * Improved the description of `startAfter` and `endBefore` of `Query`: add a field without duplicates, such as an ID, to the end of
   `sortObj`. Otherwise, items with the same sort values can be skipped if the specified item was updated or deleted.
 * Added a section about the use by AI to the README.
+* Added documentation pages and skills for the new queries, `DryRunQuery` and the use by AI.
 
 ## 0.10.1 (2026-12-28)
 
