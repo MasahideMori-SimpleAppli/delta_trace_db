@@ -55,6 +55,12 @@ def test_warnings_of_json(db):
     assert codes(r) == [("unknownKey", "sort_obj", ["sortObj"])]
 
 
+def test_warnings_do_not_throw_after_the_change(db):
+    q = {"className": "Query", "target": "new", "type": "add", "addData": [{"id": 1}], "withWarnings": True}
+    r = db.execute_query_object({**q, "maskFields": 1, "limt": 1})
+    assert r.is_success and codes(r) == [("unknownKey", "limt", ["limit"])]
+
+
 def test_warnings_do_not_reveal_what_is_not_permitted(db):
     p = {"users": Permission([T.update]), "secret": Permission([])}
     q = R.update(target="users", query_node=FieldEquals("agee", 1), override_data={"x": 1}).set_with_warnings()

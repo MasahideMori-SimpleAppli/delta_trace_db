@@ -1,3 +1,8 @@
+## 0.11.1 (2026-12-28)
+
+* Fixed a bug where a query in JSON with `withWarnings` could throw an exception after the DB was changed, if `maskFields`
+  had a value of a wrong kind (e.g. `1`).
+
 ## 0.11.0 (2026-12-28)
 
 * If a query in JSON has a wrong or missing value, the new `QueryFormatError` now says where it is and what can be used instead,

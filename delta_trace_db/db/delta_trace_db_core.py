@@ -369,9 +369,12 @@ class DeltaTraceDatabase(CloneableFile):
             elif isinstance(query, dict):
                 if query.get("className") == "Query":
                     q = Query.from_dict(query)
+                    # DBの変更後に例外が出ないよう、警告は実行前に作る。
+                    warnings = (UtilWarning.unknown_keys(query, Query(target="", type_=q.type).to_dict())
+                                if q.with_warnings else [])
                     r = self.execute_query(q, collection_permissions=collection_permissions)
-                    if q.with_warnings:
-                        r.warnings = (UtilWarning.unknown_keys(query, q.to_dict()) + (r.warnings or [])) or None
+                    if warnings:
+                        r.warnings = warnings + (r.warnings or [])
                     return r
                 elif query.get("className") == "DryRunQuery":
                     return self.execute_dry_run(DryRunQuery.from_dict(query),
