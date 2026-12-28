@@ -66,9 +66,13 @@ class AggregateGroupKey extends CloneableFile {
   /// * [src] : A dictionary made with toDict of this class.
   factory AggregateGroupKey.fromDict(Map<String, dynamic> src) {
     return AggregateGroupKey(
-      src["field"],
+      QueryFormatError.require(src, "field", "AggregateGroupKey"),
       unit: src["unit"] != null
-          ? EnumAggregateGroupUnit.values.byName(src["unit"])
+          ? QueryFormatError.parseEnum(
+              EnumAggregateGroupUnit.values,
+              src["unit"],
+              "AggregateGroupKey.unit",
+            )
           : null,
       utcOffsetMinutes: src["utcOffsetMinutes"],
       weekStart: src["weekStart"],

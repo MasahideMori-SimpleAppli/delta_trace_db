@@ -485,7 +485,8 @@ class DeltaTraceDatabase extends CloneableFile {
         dbLength: -1,
         updateCount: 0,
         hitCount: 0,
-        errorMessage: "executeQuery ArgumentError",
+        errorMessage:
+            UtilQuery.missingParameter(q) ?? "executeQuery ArgumentError",
       );
     } catch (e, stack) {
       _logger.severe("executeQuery Unexpected Error", e, stack);
@@ -497,7 +498,8 @@ class DeltaTraceDatabase extends CloneableFile {
         dbLength: -1,
         updateCount: 0,
         hitCount: 0,
-        errorMessage: "executeQuery Unexpected Error",
+        errorMessage:
+            UtilQuery.missingParameter(q) ?? "executeQuery Unexpected Error",
       );
     }
   }

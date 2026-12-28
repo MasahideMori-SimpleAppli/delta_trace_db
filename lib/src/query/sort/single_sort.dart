@@ -58,11 +58,15 @@ class SingleSort extends CloneableFile implements AbstractSort {
   /// * [src] : A dictionary made with toDict of this class.
   factory SingleSort.fromDict(Map<String, dynamic> src) {
     return SingleSort(
-      field: src["field"],
+      field: QueryFormatError.require(src, "field", "SingleSort"),
       reversed: src["reversed"] ?? false,
-      vType: src.containsKey("vType")
-          ? EnumValueType.values.byName(src["vType"])
-          : EnumValueType.auto_,
+      vType: src["vType"] == null
+          ? EnumValueType.auto_
+          : QueryFormatError.parseEnum(
+              EnumValueType.values,
+              src["vType"],
+              "vType",
+            ),
       naiveUtcOffsetMinutes: src["naiveUtcOffsetMinutes"],
     );
   }

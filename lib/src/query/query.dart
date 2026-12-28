@@ -198,8 +198,12 @@ class Query extends CloneableFile {
       mqp = MergeQueryParams.fromDict(src["mergeQueryParams"]);
     }
     return Query(
-      target: src["target"],
-      type: EnumQueryType.values.byName(src["type"]),
+      target: QueryFormatError.require(src, "target", "Query"),
+      type: QueryFormatError.parseEnum(
+        EnumQueryType.values,
+        QueryFormatError.require(src, "type", "Query"),
+        "Query.type",
+      ),
       addData: src["addData"] != null
           ? UtilNonFinite.decodeItems(src["addData"])
           : null,
@@ -218,8 +222,8 @@ class Query extends CloneableFile {
       renameBefore: src["renameBefore"],
       renameAfter: src["renameAfter"],
       limit: src["limit"],
-      returnData: src["returnData"],
-      mustAffectAtLeastOne: src["mustAffectAtLeastOne"],
+      returnData: src["returnData"] ?? false,
+      mustAffectAtLeastOne: src["mustAffectAtLeastOne"] ?? true,
       serialKey: src.containsKey("serialKey") ? src["serialKey"] : null,
       resetSerial: src.containsKey("resetSerial") ? src["resetSerial"] : false,
       mergeQueryParams: mqp,

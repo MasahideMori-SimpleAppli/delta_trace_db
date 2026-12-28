@@ -41,6 +41,23 @@ For detailed usage, including how to write queries, see the documentation:
 With the skill for Dart ([skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_docs/tree/main/skills/delta-trace-db-dart)),
 AI coding assistants can write DeltaTraceDB code correctly without you explaining the API each time.
 
+## Designed for use by AI
+
+DeltaTraceDB aims to be a database that AI agents and local LLMs can use directly, not only through code written for them.
+Queries are plain JSON, so an AI can write a query, and `executeQueryObject` executes it as it is.
+
+- **Errors that can be fixed**: if a query in JSON has a wrong or missing value, `QueryFormatError` says where it is and
+  what can be used instead, e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`.
+  Return the message to the AI, and it can correct the query by itself.
+- **Short queries**: values that are the same as the defaults, such as `vType`, can be omitted.
+
+```json
+{"className": "Query", "type": "search", "target": "users",
+ "queryNode": {"type": "equals_", "field": "name", "value": "Taro"}}
+```
+
+On a server, always specify `collectionPermissions` to limit what the AI can do.
+
 ## Quick Start
 
 ```dart

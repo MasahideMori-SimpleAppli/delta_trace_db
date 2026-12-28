@@ -33,6 +33,7 @@ export 'src/query/merge_query_params.dart';
 export 'src/query/query.dart';
 export 'src/query/query_builder.dart';
 export 'src/query/query_execution_result.dart';
+export 'src/query/query_format_error.dart';
 export 'src/query/query_result.dart';
 export 'src/query/raw_query_builder.dart';
 export 'src/query/transaction_query.dart';

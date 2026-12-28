@@ -25,7 +25,11 @@ abstract class QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   static QueryNode fromDict(Map<String, dynamic> src) {
-    final EnumNodeType nodeType = EnumNodeType.values.byName(src['type']);
+    final EnumNodeType nodeType = QueryFormatError.parseEnum(
+      EnumNodeType.values,
+      QueryFormatError.require(src, 'type', 'QueryNode'),
+      'QueryNode.type',
+    );
     switch (nodeType) {
       case EnumNodeType.and_:
         return AndNode.fromDict(src);

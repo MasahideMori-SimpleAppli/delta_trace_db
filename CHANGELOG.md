@@ -1,5 +1,13 @@
 ## 0.11.0 (unreleased)
 
+* Conditions in JSON without `value` now fail, the same as in the Python version. Previously, they were compared with null,
+  so a `delete` query could also delete the items that do not have the field.
+* If a query in JSON has a wrong or missing value, the new `QueryFormatError` now says where it is and what can be used instead,
+  e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`. `UtilQuery.convertFromJson` also throws it.
+  It is a subclass of `ArgumentError`.
+  If a parameter required by the query type is missing, the error message of the failed result now names it.
+* Queries in JSON can now be shorter: `vType`, `returnData` and `mustAffectAtLeastOne` can be omitted if they are the same as
+  the defaults.
 * `merge`: a list or map that contains `NaN` no longer matches itself when the same collection is used as both `base` and
   `source`, the same as in the Python version.
 * Fixed a `Collection` obtained with `db.collection()` becoming outdated after a failed transaction. The database itself was
@@ -8,6 +16,7 @@
 * `NaN` and infinite values in `dslTmp` of `MergeQueryParams` and in `confidenceScore` of `Cause` can now be saved in JSON.
   Previously, `jsonEncode(query.toDict())` failed. Earlier versions cannot restore such values, so if you use them, update
   both the server and the apps.
+* Added a section about the use by AI to the README.
 
 ## 0.10.1 (2026-12-28)
 

@@ -39,6 +39,14 @@ import 'package:delta_trace_db/src/query/util_portable_numeric.dart';
   return (d.value, v.value);
 }
 
+dynamic _require(Map<String, dynamic> src, String key) =>
+    QueryFormatError.require(src, key, "QueryNode(${src['type']})");
+
+/// vType は省略できる（auto_ になる）。
+EnumValueType _vType(Map<String, dynamic> src) => src['vType'] == null
+    ? EnumValueType.auto_
+    : QueryFormatError.parseEnum(EnumValueType.values, src['vType'], "vType");
+
 /// (en) Query node for Equals operation.
 ///
 /// (ja) Equals演算のためのクエリノード。
@@ -89,12 +97,12 @@ class FieldEquals extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldEquals.fromDict(Map<String, dynamic> src) {
-    final EnumValueType t = EnumValueType.values.byName(src['vType']);
+    final EnumValueType t = _vType(src);
     return FieldEquals(
-      src['field'],
+      _require(src, 'field'),
       t == EnumValueType.datetime_
-          ? UtilDateTime.toDateTimeIfPossible(src['value'])
-          : UtilNonFinite.decode(src['value']),
+          ? UtilDateTime.toDateTimeIfPossible(_require(src, 'value'))
+          : UtilNonFinite.decode(_require(src, 'value')),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -204,12 +212,12 @@ class FieldNotEquals extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldNotEquals.fromDict(Map<String, dynamic> src) {
-    final EnumValueType t = EnumValueType.values.byName(src['vType']);
+    final EnumValueType t = _vType(src);
     return FieldNotEquals(
-      src['field'],
+      _require(src, 'field'),
       t == EnumValueType.datetime_
-          ? UtilDateTime.toDateTimeIfPossible(src['value'])
-          : UtilNonFinite.decode(src['value']),
+          ? UtilDateTime.toDateTimeIfPossible(_require(src, 'value'))
+          : UtilNonFinite.decode(_require(src, 'value')),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -322,12 +330,12 @@ class FieldGreaterThan extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldGreaterThan.fromDict(Map<String, dynamic> src) {
-    final EnumValueType t = EnumValueType.values.byName(src['vType']);
+    final EnumValueType t = _vType(src);
     return FieldGreaterThan(
-      src['field'],
+      _require(src, 'field'),
       t == EnumValueType.datetime_
-          ? UtilDateTime.toDateTimeIfPossible(src['value'])
-          : UtilNonFinite.decode(src['value']),
+          ? UtilDateTime.toDateTimeIfPossible(_require(src, 'value'))
+          : UtilNonFinite.decode(_require(src, 'value')),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -444,12 +452,12 @@ class FieldLessThan extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldLessThan.fromDict(Map<String, dynamic> src) {
-    final EnumValueType t = EnumValueType.values.byName(src['vType']);
+    final EnumValueType t = _vType(src);
     return FieldLessThan(
-      src['field'],
+      _require(src, 'field'),
       t == EnumValueType.datetime_
-          ? UtilDateTime.toDateTimeIfPossible(src['value'])
-          : UtilNonFinite.decode(src['value']),
+          ? UtilDateTime.toDateTimeIfPossible(_require(src, 'value'))
+          : UtilNonFinite.decode(_require(src, 'value')),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -566,12 +574,12 @@ class FieldGreaterThanOrEqual extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldGreaterThanOrEqual.fromDict(Map<String, dynamic> src) {
-    final EnumValueType t = EnumValueType.values.byName(src['vType']);
+    final EnumValueType t = _vType(src);
     return FieldGreaterThanOrEqual(
-      src['field'],
+      _require(src, 'field'),
       t == EnumValueType.datetime_
-          ? UtilDateTime.toDateTimeIfPossible(src['value'])
-          : UtilNonFinite.decode(src['value']),
+          ? UtilDateTime.toDateTimeIfPossible(_require(src, 'value'))
+          : UtilNonFinite.decode(_require(src, 'value')),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -688,12 +696,12 @@ class FieldLessThanOrEqual extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldLessThanOrEqual.fromDict(Map<String, dynamic> src) {
-    final EnumValueType t = EnumValueType.values.byName(src['vType']);
+    final EnumValueType t = _vType(src);
     return FieldLessThanOrEqual(
-      src['field'],
+      _require(src, 'field'),
       t == EnumValueType.datetime_
-          ? UtilDateTime.toDateTimeIfPossible(src['value'])
-          : UtilNonFinite.decode(src['value']),
+          ? UtilDateTime.toDateTimeIfPossible(_require(src, 'value'))
+          : UtilNonFinite.decode(_require(src, 'value')),
       vType: t,
       naiveUtcOffsetMinutes: src['naiveUtcOffsetMinutes'],
     );
@@ -777,7 +785,7 @@ class FieldMatchesRegex extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldMatchesRegex.fromDict(Map<String, dynamic> src) {
-    return FieldMatchesRegex(src['field'], src['pattern']);
+    return FieldMatchesRegex(_require(src, 'field'), _require(src, 'pattern'));
   }
 
   @override
@@ -817,7 +825,10 @@ class FieldContains extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldContains.fromDict(Map<String, dynamic> src) {
-    return FieldContains(src['field'], UtilNonFinite.decode(src['value']));
+    return FieldContains(
+      _require(src, 'field'),
+      UtilNonFinite.decode(_require(src, 'value')),
+    );
   }
 
   @override
@@ -859,8 +870,8 @@ class FieldIn extends QueryNode {
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldIn.fromDict(Map<String, dynamic> src) {
     return FieldIn(
-      src['field'],
-      List.from(UtilNonFinite.decode(src['values'])),
+      _require(src, 'field'),
+      List.from(UtilNonFinite.decode(_require(src, 'values'))),
     );
   }
 
@@ -899,8 +910,8 @@ class FieldNotIn extends QueryNode {
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldNotIn.fromDict(Map<String, dynamic> src) {
     return FieldNotIn(
-      src['field'],
-      List.from(UtilNonFinite.decode(src['values'])),
+      _require(src, 'field'),
+      List.from(UtilNonFinite.decode(_require(src, 'values'))),
     );
   }
 
@@ -938,7 +949,7 @@ class FieldStartsWith extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldStartsWith.fromDict(Map<String, dynamic> src) {
-    return FieldStartsWith(src['field'], src['value']);
+    return FieldStartsWith(_require(src, 'field'), _require(src, 'value'));
   }
 
   @override
@@ -979,7 +990,7 @@ class FieldEndsWith extends QueryNode {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory FieldEndsWith.fromDict(Map<String, dynamic> src) {
-    return FieldEndsWith(src['field'], src['value']);
+    return FieldEndsWith(_require(src, 'field'), _require(src, 'value'));
   }
 
   @override

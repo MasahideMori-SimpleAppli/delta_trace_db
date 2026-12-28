@@ -20,9 +20,47 @@ class UtilQuery {
       } else {
         throw ArgumentError("Unsupported query class");
       }
+    } on QueryFormatError {
+      rethrow;
     } catch (e) {
       throw ArgumentError("Unsupported object");
     }
+  }
+
+  /// (en) Returns a message if a parameter required by the query type
+  /// is missing.
+  ///
+  /// (ja) クエリの種類に必須のパラメータが無い場合に、メッセージを返します。
+  ///
+  /// * [q] : The query.
+  static String? missingParameter(Query q) {
+    final Map<String, dynamic> required = switch (q.type) {
+      EnumQueryType.search ||
+      EnumQueryType.searchOne ||
+      EnumQueryType.delete ||
+      EnumQueryType.deleteOne => {"queryNode": q.queryNode},
+      EnumQueryType.update || EnumQueryType.updateOne => {
+        "queryNode": q.queryNode,
+        "overrideData": q.overrideData,
+      },
+      EnumQueryType.add || EnumQueryType.clearAdd => {"addData": q.addData},
+      EnumQueryType.addCsv ||
+      EnumQueryType.clearAddCsv => {"csvText": q.csvText},
+      EnumQueryType.conformToTemplate => {"template": q.template},
+      EnumQueryType.renameField => {
+        "renameBefore": q.renameBefore,
+        "renameAfter": q.renameAfter,
+      },
+      EnumQueryType.mask => {"maskFields": q.maskFields},
+      _ => {},
+    };
+    final missing = [
+      for (final e in required.entries)
+        if (e.value == null) '"${e.key}"',
+    ];
+    return missing.isEmpty
+        ? null
+        : '${missing.join(", ")} is required for ${q.type.name}.';
   }
 
   /// (en) Checks the collection operation permissions for the target query and

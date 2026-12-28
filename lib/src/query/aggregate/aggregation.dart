@@ -76,16 +76,30 @@ class Aggregation extends CloneableFile {
   /// * [src] : A dictionary made with toDict of this class.
   factory Aggregation.fromDict(Map<String, dynamic> src) {
     return Aggregation(
-      EnumAggregateType.values.byName(src["type"]),
+      QueryFormatError.parseEnum(
+        EnumAggregateType.values,
+        QueryFormatError.require(src, "type", "Aggregation"),
+        "Aggregation.type",
+      ),
       field: src["field"],
       fields: src["fields"] != null
           ? (src["fields"] as List).cast<String>()
           : null,
-      vType: EnumValueType.values.byName(src["vType"]),
+      vType: src["vType"] == null
+          ? EnumValueType.floatStrict_
+          : QueryFormatError.parseEnum(
+              EnumValueType.values,
+              src["vType"],
+              "vType",
+            ),
       alias: src["alias"],
       scale: src["scale"],
       rounding: src["rounding"] != null
-          ? EnumRoundingMode.values.byName(src["rounding"])
+          ? QueryFormatError.parseEnum(
+              EnumRoundingMode.values,
+              src["rounding"],
+              "Aggregation.rounding",
+            )
           : null,
     );
   }
