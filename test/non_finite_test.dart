@@ -149,6 +149,49 @@ void main() {
     expect(restored.when.nodes[0].context, context);
   });
 
+  test('dslTmp and confidenceScore', () {
+    final q = RawQueryBuilder.merge(
+      mergeQueryParams: MergeQueryParams(
+        base: "a",
+        source: [],
+        relationKey: "v",
+        sourceKeys: [],
+        output: "o",
+        dslTmp: {
+          "x": double.nan,
+          "y": [double.infinity],
+          "z": "base.v",
+        },
+      ),
+      cause: Cause(
+        who: Actor(EnumActorType.ai, "a"),
+        when: TemporalTrace(nodes: []),
+        what: "",
+        why: "",
+        from: "",
+        confidenceScore: double.nan,
+      ),
+    ).build();
+    final text = jsonEncode(q.toDict());
+    final restored = Query.fromDict(jsonDecode(text));
+    expect(jsonEncode(restored.toDict()), text);
+    expect(restored.cause!.confidenceScore.isNaN, true);
+    final db = DeltaTraceDatabase();
+    db.executeQuery(
+      RawQueryBuilder.add(
+        target: "a",
+        rawAddData: [
+          {"v": 1},
+        ],
+      ).build(),
+    );
+    expect(db.executeQuery(restored).isSuccess, true);
+    final item = db.collection("o").raw.first;
+    expect((item["x"] as double).isNaN, true);
+    expect(item["y"], [double.infinity]);
+    expect(item["z"], 1);
+  });
+
   test('sort', () {
     final db = _db([nan, inf, -inf, 1.5]);
     for (final t in [EnumValueType.auto_, EnumValueType.floatStrict_]) {

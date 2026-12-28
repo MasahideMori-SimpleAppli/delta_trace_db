@@ -55,4 +55,55 @@ void main() {
       true,
     );
   });
+
+  // 巻き戻しの後も、受け取り済みの Collection がDBのものと同じであることの確認。
+  test('A collection stays valid after a rollback', () {
+    final db = DeltaTraceDatabase();
+    final Query add = RawQueryBuilder.add(
+      target: 'a',
+      rawAddData: [
+        {
+          "id": -1,
+          "v": {"x": double.nan},
+        },
+      ],
+      serialKey: "id",
+    ).build();
+    db.executeQuery(add);
+    final Collection col = db.collection('a');
+    int notified = 0;
+    db.addListener('a', () => notified++);
+    final String before = db.toDict().toString();
+    final r = db.executeTransactionQuery(
+      TransactionQuery(
+        queries: [
+          add,
+          RawQueryBuilder.mask(
+            target: 'a',
+            maskFields: ["v.x"],
+            maskValue: 0,
+          ).build(),
+          RawQueryBuilder.clearAdd(
+            target: 'a',
+            rawAddData: [
+              {"id": -1},
+            ],
+            serialKey: "id",
+          ).build(),
+          RawQueryBuilder.delete(
+            target: 'a',
+            queryNode: FieldEquals("id", 99),
+          ).build(),
+        ],
+      ),
+    );
+    expect(r.isSuccess, false);
+    expect(db.toDict().toString(), before);
+    expect(notified, 0);
+    // 巻き戻しの後の変更は、受け取り済みの Collection にも反映され、通知もされる。
+    db.executeQuery(add);
+    expect(identical(db.collection('a'), col), true);
+    expect([for (final i in col.raw) i["id"]], [0, 1]);
+    expect(notified, 1);
+  });
 }

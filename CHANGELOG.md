@@ -1,3 +1,14 @@
+## 0.11.0 (unreleased)
+
+* `merge`: a list or map that contains `NaN` no longer matches itself when the same collection is used as both `base` and
+  `source`, the same as in the Python version.
+* Fixed a `Collection` obtained with `db.collection()` becoming outdated after a failed transaction. The database itself was
+  restored correctly, but the `Collection` kept the canceled changes and did not get later ones.
+  Rolling back a transaction is also faster now.
+* `NaN` and infinite values in `dslTmp` of `MergeQueryParams` and in `confidenceScore` of `Cause` can now be saved in JSON.
+  Previously, `jsonEncode(query.toDict())` failed. Earlier versions cannot restore such values, so if you use them, update
+  both the server and the apps.
+
 ## 0.10.1 (2026-12-28)
 
 * `UtilCsv.fromItems`: `NaN` and `Infinity` in a map or list are now written in the same form as in the saved database,

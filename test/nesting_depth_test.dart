@@ -82,4 +82,19 @@ void main() {
       }
     });
   });
+
+  test('NaN at the maximum depth can be loaded', () {
+    dynamic item = double.nan;
+    for (int i = 0; i < 99; i++) {
+      item = <String, dynamic>{'d': item};
+    }
+    final db = DeltaTraceDatabase();
+    final r = db.executeQuery(
+      RawQueryBuilder.add(target: 'a', rawAddData: [item]).build(),
+    );
+    expect(r.isSuccess, true);
+    final saved = jsonEncode(db.toDict());
+    final loaded = DeltaTraceDatabase.fromDict(jsonDecode(saved));
+    expect(jsonEncode(loaded.toDict()), saved);
+  });
 }

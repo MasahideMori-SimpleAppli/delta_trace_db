@@ -1,3 +1,4 @@
+import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 
 /// (en) This class defines special parameters for merge queries.
@@ -69,7 +70,7 @@ class MergeQueryParams extends CloneableFile {
       relationKey: src["relationKey"],
       sourceKeys: List<String>.from(src["sourceKeys"]),
       output: src["output"],
-      dslTmp: src["dslTmp"],
+      dslTmp: UtilNonFinite.decodeMap(src["dslTmp"]),
       serialBase: src["serialBase"],
       serialKey: src["serialKey"],
     );
@@ -84,7 +85,7 @@ class MergeQueryParams extends CloneableFile {
       "source": source,
       "relationKey": relationKey,
       "sourceKeys": sourceKeys,
-      "dslTmp": dslTmp,
+      "dslTmp": UtilNonFinite.encode(dslTmp, strict: false),
       "output": output,
       "serialBase": serialBase,
       "serialKey": serialKey,

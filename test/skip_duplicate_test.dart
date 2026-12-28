@@ -73,6 +73,25 @@ void main() {
       [1, 2, 4],
     );
     expect(_added([null], [null, null, '']), [0, 1, 2]);
+    final nan = double.nan;
+    expect(
+      _added(
+        [
+          nan,
+          [nan],
+          {'x': nan},
+        ],
+        [
+          nan,
+          nan,
+          [nan],
+          [nan],
+          {'x': nan},
+          {'x': nan},
+        ],
+      ),
+      [0, 1, 2, 3, 4, 5],
+    );
   });
 
   test('Multiple keys, nested keys and missing keys', () {

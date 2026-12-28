@@ -112,6 +112,22 @@ class Collection extends CloneableFile {
     );
   }
 
+  /// (en) Restores the contents to those of a copy made with [clone].
+  /// The listeners are kept.
+  /// This is intended to be called only from DeltaTraceDB,
+  /// to roll back a transaction. Do not normally use this.
+  ///
+  /// (ja) [clone]で作った写しの内容に戻します。リスナーは維持されます。
+  /// これはトランザクションの巻き戻しのために、DeltaTraceDBからのみ
+  /// 呼び出されることを想定しています。通常は使用しないでください。
+  ///
+  /// * [backup] : The copy. Its contents are moved to this object,
+  /// so do not use it after this call.
+  void restore(Collection backup) {
+    _data = backup._data;
+    _serialNum = backup._serialNum;
+  }
+
   /// (en) Returns the stored contents as a reference list.
   /// Be careful as it is dangerous to edit it directly.
   ///

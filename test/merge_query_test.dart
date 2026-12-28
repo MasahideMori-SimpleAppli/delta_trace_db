@@ -399,4 +399,46 @@ void main() {
     expect(merge(false).isSuccess, true);
     expect(db.findCollection("out")!.length, 0);
   });
+
+  // base と source が同じコレクションの場合も、NaN はどの値とも結び付かない。
+  test('merge with itself', () {
+    final db = DeltaTraceDatabase();
+    db.executeQuery(
+      RawQueryBuilder.add(
+        target: "base",
+        rawAddData: [
+          {
+            "id": 0,
+            "key": [double.nan],
+          },
+          {
+            "id": 1,
+            "key": {"x": double.nan},
+          },
+          {
+            "id": 2,
+            "key": [1],
+          },
+        ],
+      ).build(),
+    );
+    final r = db.executeQuery(
+      RawQueryBuilder.merge(
+        mergeQueryParams: MergeQueryParams(
+          base: "base",
+          source: ["base"],
+          relationKey: "key",
+          sourceKeys: ["key"],
+          output: "out",
+          dslTmp: {"id": "base.id", "sourceId": "0.id"},
+        ),
+      ).build(),
+    );
+    expect(r.isSuccess, true);
+    expect(db.collection("out").raw, [
+      {"id": 0, "sourceId": null},
+      {"id": 1, "sourceId": null},
+      {"id": 2, "sourceId": 2},
+    ]);
+  });
 }

@@ -546,17 +546,17 @@ class DeltaTraceDatabase extends CloneableFile {
     List<QueryResult> rq = [];
     try {
       // 一時的に保存が必要なコレクションを計算してバッファします。
-      Map<String, Map<String, dynamic>> buff = {};
+      Map<String, Collection> buff = {};
       Set<String> nonExistTargets = {};
       for (Query i in q.queries) {
         if (buff.containsKey(i.target)) {
           continue;
         } else {
-          Map<String, dynamic>? tCollection = collectionToDict(i.target);
+          final Collection? tCollection = findCollection(i.target);
           if (tCollection != null) {
-            buff[i.target] = tCollection;
+            buff[i.target] = tCollection.clone();
             // コレクションをトランザクションモードに変更する。
-            collection(i.target).changeTransactionMode(true);
+            tCollection.changeTransactionMode(true);
           } else {
             nonExistTargets.add(i.target);
           }
@@ -609,17 +609,19 @@ class DeltaTraceDatabase extends CloneableFile {
   ///
   /// (ja) DBをロールバックします。
   ///
-  /// * [buff] : The collection buffer that needs to be undone.
+  /// * [buff] : The copies of the collections made before the operation.
   /// * [nonExistTargets] : A list of collections that did not exist before the operation.
   TransactionQueryResult _rollbackCollections(
-    Map<String, Map<String, dynamic>> buff,
+    Map<String, Collection> buff,
     Set<String> nonExistTargets,
   ) {
     // DBの変更を元に戻す。
+    // 利用者が collection() で受け取ったものが古くならないように、オブジェクトは置き換えない。
     for (String key in buff.keys) {
-      collectionFromDictKeepListener(key, buff[key]!);
+      final Collection col = collection(key);
+      col.restore(buff[key]!);
       // 念の為確実にfalseにする。
-      collection(key).changeTransactionMode(false);
+      col.changeTransactionMode(false);
     }
     // 操作前に存在しなかったコレクションは削除する。
     for (String key in nonExistTargets) {

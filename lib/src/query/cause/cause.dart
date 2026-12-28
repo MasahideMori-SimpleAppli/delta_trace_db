@@ -77,7 +77,7 @@ class Cause extends CloneableFile {
       context: src["context"] != null
           ? UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>
           : null,
-      confidenceScore: _d(src["confidenceScore"]),
+      confidenceScore: _d(UtilNonFinite.decode(src["confidenceScore"])),
     );
   }
 
@@ -99,7 +99,7 @@ class Cause extends CloneableFile {
       "why": why,
       "from": from,
       "context": UtilNonFinite.encode(context),
-      "confidenceScore": confidenceScore,
+      "confidenceScore": UtilNonFinite.encode(confidenceScore),
     };
   }
 }

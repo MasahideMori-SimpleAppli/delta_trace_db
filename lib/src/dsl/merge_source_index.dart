@@ -22,9 +22,23 @@ class MergeSourceIndex {
   MergeSourceIndex(List<Map<String, dynamic>> items, String sourceKey) {
     for (final item in items) {
       final dynamic v = UtilField.getNestedFieldValue(item, sourceKey);
-      if (v != null) _index.putIfAbsent(v, () => item);
+      if (v != null && !_hasNaN(v)) _index.putIfAbsent(v, () => item);
     }
   }
+
+  /// (en) Returns whether the value contains NaN. Such a value is not equal to
+  /// any value, but DeepCollectionEquality treats the same object as equal.
+  ///
+  /// (ja) 値がNaNを含むかどうかを返します。そのような値はどの値とも等しくありませんが、
+  /// DeepCollectionEqualityは、同じオブジェクトなら中身を見ずに等しいとみなします。
+  ///
+  /// * [value] : The value to check.
+  static bool _hasNaN(dynamic value) => switch (value) {
+    num() => value.isNaN,
+    Map() => value.values.any(_hasNaN),
+    Iterable() => value.any(_hasNaN),
+    _ => false,
+  };
 
   /// (en) Returns the item whose key is equal to the value,
   /// or null if there is none.
