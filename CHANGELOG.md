@@ -42,6 +42,8 @@
 * `NaN` and infinite values in `dslTmp` of `MergeQueryParams` and in `confidenceScore` of `Cause` can now be saved in JSON.
   Previously, `jsonEncode(query.toDict())` failed. Earlier versions cannot restore such values, so if you use them, update
   both the server and the apps.
+* Improved the description of `startAfter` and `endBefore` of `Query`: add a field without duplicates, such as an ID, to the end of
+  `sortObj`. Otherwise, items with the same sort values can be skipped if the specified item was updated or deleted.
 * Added a section about the use by AI to the README.
 
 ## 0.10.1 (2026-12-28)

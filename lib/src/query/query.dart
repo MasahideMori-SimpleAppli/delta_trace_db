@@ -100,6 +100,10 @@ class Query extends CloneableFile {
   /// This does not work if there are multiple identical objects because it
   /// compares the object values, and is slightly slower than specifying an
   /// offset, but it works fine even if new objects are added during the search.
+  /// If that object was updated or deleted, the position is determined by its
+  /// values of the sort fields, and other objects with the same values can be
+  /// skipped. To avoid this, add a field without duplicates, such as an ID, to
+  /// the end of [sortObj].
   /// * [endBefore] : Used only with search or getAll types.
   /// If you pass in a serialized version of a search result
   /// object, the search will return results from the object before that one,
@@ -107,6 +111,7 @@ class Query extends CloneableFile {
   /// This does not work if there are multiple identical objects because it
   /// compares the object values, and is slightly slower than specifying an
   /// offset, but it works fine even if new objects are added during the search.
+  /// If that object was updated or deleted, the same applies as for [startAfter].
   /// * [renameBefore] : Use rename type only.
   /// The old variable name when querying for a rename.
   /// * [renameAfter] : Use rename type only.
