@@ -5,9 +5,9 @@ import random
 import time
 from datetime import datetime, timedelta, timezone
 
-from delta_trace_db import (AggregateGroupKey, AggregateJoin, Aggregation, DeltaTraceDatabase, EnumAggregateType,
-                            EnumValueType, FieldContains, FieldEquals, FieldGreaterThanOrEqual, FieldMatchesRegex,
-                            MergeQueryParams, MultiSort, Query, QueryBuilder, RawQueryBuilder, SingleSort,
+from delta_trace_db import (AggregateGroupKey, AggregateJoin, Aggregation, DeltaTraceDatabase, DryRunQuery, EnumAggregateType,
+                            EnumFieldUpdateType, EnumValueType, FieldContains, FieldEquals, FieldGreaterThanOrEqual,
+                            FieldMatchesRegex, FieldUpdate, MergeQueryParams, MultiSort, Query, QueryBuilder, RawQueryBuilder, SingleSort,
                             TransactionQuery, UtilCsv)
 
 
@@ -100,6 +100,26 @@ def test_speed_queries():
         RawQueryBuilder.update(target="copied", query_node=FieldEquals("id", i), override_data={"title": "new"}).build()
         for i in (1, 2)])
     assert measure("transaction with 2 updates", lambda: db.execute_transaction_query(transaction)).is_success is True
+
+    # Queries added in 0.11.0.
+    run("getSchema", RawQueryBuilder.get_schema(target="items"))
+    r = run("searchText, limit 100", RawQueryBuilder.search_text(target="items", text="sample5000", limit=100))
+    assert r.result[0]["name"] == "sample5000"
+    run("getAll with resultFields and maxResultBytes",
+        RawQueryBuilder.get_all(target="items").set_result_fields(["id"]).set_max_result_bytes(10000))
+    run("search FieldEquals with warnings",
+        RawQueryBuilder.search(target="items", query_node=FieldEquals("group", 1), limit=1).set_with_warnings())
+    r = run("patch (1% of the items)", RawQueryBuilder.patch(
+        target="copied", query_node=FieldEquals("group", 1), updates=[
+            FieldUpdate(EnumFieldUpdateType.increment_, "score", value=1),
+            FieldUpdate(EnumFieldUpdateType.append_, "tags", values=["new"])]))
+    assert r.update_count == records_count // 100
+    r = run("upsert (half of the items exist)", RawQueryBuilder.upsert(
+        target="copied", raw_add_data=[{**i, "id": i["id"] + records_count // 2} for i in items], match_keys=["id"]))
+    assert (r.update_count, r.hit_count) == (records_count, records_count // 2)
+    q_dry = DryRunQuery(RawQueryBuilder.delete(target="items", query_node=FieldEquals("group", 1)).build())
+    r_dry = measure("DryRunQuery of delete (1% of the items)", lambda: db.execute_query_object(q_dry))
+    assert r_dry.changes[0]["deleted"] == records_count // 100
 
     # Sending a query as JSON.
     q_add = RawQueryBuilder.add(target="sent", raw_add_data=items).build()

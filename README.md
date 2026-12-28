@@ -273,27 +273,34 @@ start getAll with SingleSort (datetime_)
 end getAll with SingleSort (datetime_): 5782 ms
 result:{'status': 'paid', 'price': '0.00', 'score': 0.0, 'customer': 'C000', 'date': '2025-01-01T00:00:00'}
 query speed test for 100000 records
-search FieldEquals: 36 ms
-search FieldContains: 49 ms
-search FieldMatchesRegex: 87 ms
-search FieldEquals (string_): 93 ms
-search FieldGreaterThanOrEqual (floatEpsilon12_): 84 ms
-search FieldGreaterThanOrEqual (datetime_): 300 ms
+search FieldEquals: 39 ms
+search FieldContains: 51 ms
+search FieldMatchesRegex: 91 ms
+search FieldEquals (string_): 92 ms
+search FieldGreaterThanOrEqual (floatEpsilon12_): 81 ms
+search FieldGreaterThanOrEqual (datetime_): 307 ms
 getAll limit 100: 0 ms
-getAll with MultiSort, limit 100: 4413 ms
-getAll with SingleSort and startAfter, limit 100: 2486 ms
-getAll with SingleSort and startAfter (updated item), limit 100: 2615 ms
-aggregate count_ with join, grouped by a joined field: 491 ms
-merge: 607 ms
-copyCollection: 221 ms
-add with skipDuplicateKeys (all duplicates): 464 ms
-UtilCsv.from_items: 513 ms
-addCsv: 778 ms
-getKeys: 113 ms
-mask: 51 ms
-renameField: 13 ms
-transaction with 2 updates: 483 ms
-add query to JSON: 444 ms
+getAll with MultiSort, limit 100: 4223 ms
+getAll with SingleSort and startAfter, limit 100: 2381 ms
+getAll with SingleSort and startAfter (updated item), limit 100: 2557 ms
+aggregate count_ with join, grouped by a joined field: 530 ms
+merge: 646 ms
+copyCollection: 220 ms
+add with skipDuplicateKeys (all duplicates): 462 ms
+UtilCsv.from_items: 542 ms
+addCsv: 822 ms
+getKeys: 120 ms
+mask: 54 ms
+renameField: 14 ms
+transaction with 2 updates: 377 ms
+getSchema: 220 ms
+searchText, limit 100: 267 ms
+getAll with resultFields and maxResultBytes: 3 ms
+search FieldEquals with warnings: 36 ms
+patch (1% of the items): 40 ms
+upsert (half of the items exist): 708 ms
+DryRunQuery of delete (1% of the items): 210 ms
+add query to JSON: 445 ms
 add query from JSON: 221 ms
 ```
 
