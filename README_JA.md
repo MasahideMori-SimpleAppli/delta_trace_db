@@ -55,7 +55,7 @@ DeltaTraceDB は、AIエージェントやローカルLLMが、専用のコー�
 - **言葉での検索**: `searchText` は、「取り消し」と「取消」のように書き方が少し違っていても、近い順に見つけます。  
   `undo|キャンセル` のように、同じ意味の言葉を `|` でまとめて探せます。
 - **ローカルLLM向け**: `getSchema` の結果から、`UtilLlm.query_schema` でクエリの JSON Schema を作れます。  
-  出力をこの形に合わせられるLLMなら、存在しない項目名を書けなくなります。`UtilLlm.schema_text` は、プロンプト用の短い文章を作ります。
+  LLMの出力をこのスキーマの形に制限すれば、存在しない項目名がクエリに使われるのを防げます。`UtilLlm.schema_text` は、プロンプト用の短い文章を作ります。
 
 ```json
 {"className": "Query", "type": "search", "target": "users",
