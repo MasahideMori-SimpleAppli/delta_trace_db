@@ -223,6 +223,67 @@ void main() {
     );
     expect(rTransaction.isSuccess, true);
 
+    // Queries added in 0.11.0.
+    run('getSchema', RawQueryBuilder.getSchema(target: 'items'));
+    final rText = run(
+      'searchText, limit 100',
+      RawQueryBuilder.searchText(
+        target: 'items',
+        text: 'sample5000',
+        limit: 100,
+      ),
+    );
+    expect(rText.result.first['name'], 'sample5000');
+    run(
+      'getAll with resultFields and maxResultBytes',
+      RawQueryBuilder.getAll(
+        target: 'items',
+      ).setResultFields(['id']).setMaxResultBytes(10000),
+    );
+    run(
+      'search FieldEquals with warnings',
+      RawQueryBuilder.search(
+        target: 'items',
+        queryNode: FieldEquals('group', 1),
+        limit: 1,
+      ).setWithWarnings(),
+    );
+    final rPatch = run(
+      'patch (1% of the items)',
+      RawQueryBuilder.patch(
+        target: 'copied',
+        queryNode: FieldEquals('group', 1),
+        updates: [
+          FieldUpdate(EnumFieldUpdateType.increment_, 'score', value: 1),
+          FieldUpdate(EnumFieldUpdateType.append_, 'tags', values: ['new']),
+        ],
+      ),
+    );
+    expect(rPatch.updateCount, recordsCount ~/ 100);
+    final rUpsert = run(
+      'upsert (half of the items exist)',
+      RawQueryBuilder.upsert(
+        target: 'copied',
+        rawAddData: [
+          for (final e in items) {...e, 'id': e['id'] + recordsCount ~/ 2},
+        ],
+        matchKeys: ['id'],
+      ),
+    );
+    expect(rUpsert.updateCount, recordsCount);
+    expect(rUpsert.hitCount, recordsCount ~/ 2);
+    final dryRun = DryRunQuery(
+      RawQueryBuilder.delete(
+        target: 'items',
+        queryNode: FieldEquals('group', 1),
+      ).build(),
+    );
+    final rDry = time(
+      'DryRunQuery of delete (1% of the items)',
+      () => db.executeQueryObject(dryRun) as DryRunResult,
+    );
+    expect(rDry.changes.first['deleted'], recordsCount ~/ 100);
+
     // Sending a query as JSON.
     final Query qAdd = RawQueryBuilder.add(
       target: 'sent',

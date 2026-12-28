@@ -262,28 +262,35 @@ start getAll with SingleSort (datetime_)
 end getAll with SingleSort (datetime_): 8143 ms
 result:{status: paid, price: 0.00, score: 0.0, customer: C000, date: 2025-01-01T00:00:00}
 query speed test for 100000 records
-search FieldEquals: 18 ms
-search FieldContains: 22 ms
-search FieldMatchesRegex: 55 ms
-search FieldEquals (string_): 10 ms
-search FieldGreaterThanOrEqual (floatEpsilon12_): 46 ms
-search FieldGreaterThanOrEqual (datetime_): 311 ms
+search FieldEquals: 19 ms
+search FieldContains: 23 ms
+search FieldMatchesRegex: 56 ms
+search FieldEquals (string_): 9 ms
+search FieldGreaterThanOrEqual (floatEpsilon12_): 51 ms
+search FieldGreaterThanOrEqual (datetime_): 284 ms
 getAll limit 100: 2 ms
-getAll with MultiSort, limit 100: 477 ms
-getAll with SingleSort and startAfter, limit 100: 331 ms
-getAll with SingleSort and startAfter (updated item), limit 100: 380 ms
-aggregate count_ with join, grouped by a joined field: 244 ms
-merge: 266 ms
-copyCollection: 131 ms
-add with skipDuplicateKeys (all duplicates): 301 ms
-UtilCsv.fromItems: 734 ms
-addCsv: 498 ms
-getKeys: 70 ms
-mask: 20 ms
-renameField: 19 ms
-transaction with 2 updates: 216 ms
-add query to JSON: 278 ms
-add query from JSON: 300 ms
+getAll with MultiSort, limit 100: 446 ms
+getAll with SingleSort and startAfter, limit 100: 324 ms
+getAll with SingleSort and startAfter (updated item), limit 100: 371 ms
+aggregate count_ with join, grouped by a joined field: 255 ms
+merge: 307 ms
+copyCollection: 115 ms
+add with skipDuplicateKeys (all duplicates): 292 ms
+UtilCsv.fromItems: 744 ms
+addCsv: 497 ms
+getKeys: 69 ms
+mask: 19 ms
+renameField: 23 ms
+transaction with 2 updates: 158 ms
+getSchema: 136 ms
+searchText, limit 100: 390 ms
+getAll with resultFields and maxResultBytes: 16 ms
+search FieldEquals with warnings: 13 ms
+patch (1% of the items): 18 ms
+upsert (half of the items exist): 494 ms
+DryRunQuery of delete (1% of the items): 207 ms
+add query to JSON: 286 ms
+add query from JSON: 331 ms
 ```
 
 With `decimal_`, `rational_` and `datetime_`, values are converted at each comparison, so sorting by these types is much slower than sorting numbers.
