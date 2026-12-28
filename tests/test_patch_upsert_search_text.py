@@ -203,6 +203,13 @@ def test_permissions():
     assert ok(q, T.searchText) and not ok(q, T.search, T.searchOne, T.getAll)
 
 
+def test_search_text_with_a_long_text():
+    # 時間が長さの2乗になると、このテストは終わらない。
+    db = make({"t": "漢字"})
+    for text in ("漢" * 200000 + "abc", "あ" + "_" * 200000 + "あ"):
+        assert db.execute_query(B.search_text("c", text).build()).is_success
+
+
 def test_warnings():
     db = make({"name": "a", "o": {"x": 1}})
     w = lambda b: [(i["code"], i["where"], i["name"]) for i in db.execute_query(b.set_with_warnings().build()).warnings or []]

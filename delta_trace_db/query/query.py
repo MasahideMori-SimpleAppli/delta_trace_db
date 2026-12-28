@@ -203,6 +203,7 @@ class Query(CloneableFile):
         max_result_bytes: Optional[int]
             If set, QueryResult.result ends before the item with which it would exceed this size
             (as JSON without spaces, in UTF-8), and QueryResult.is_truncated becomes true.
+            Floats are counted as the Dart version writes them (e.g. 1e-7, not 1e-07).
             The other parts of QueryResult are not counted. Not valid for getKeys.
             Items left out of the result of a delete query cannot be obtained later.
         updates: Optional[List[FieldUpdate]]

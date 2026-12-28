@@ -66,7 +66,8 @@ _OKURI = "いきぎしちびみりえけげせてねべめれ"  # 漢字の間�
 _CHUNK = re.compile(f"[^\\s、。・，．「」『』（）()\\[\\]{{}}<>【】〈〉《》,;:!?\"'`/\\\\|=+*&^%$#@~…‥！？：；｜]+")
 _BAR = re.compile("[|｜]")
 _TOKEN = re.compile(f"[0-9A-Za-z０-９Ａ-Ｚａ-ｚ_.\\-]+|[{_KANJI}]+[{_HIRA}]?|[ァ-ヺーｦ-ﾟ]{{2,}}|[^\\x00-\\x7f{_HIRA}{_KANJI}ァ-ヺーｦ-ﾟ０-９Ａ-Ｚａ-ｚ]+")
-_COMPOUND = re.compile(f"[{_KANJI}]+(?:[{_OKURI}][{_KANJI}]+)+[{_OKURI}]?")
+# 先頭の条件が無いと、漢字が長く続くときに、時間が長さの2乗になる
+_COMPOUND = re.compile(f"(?<![{_KANJI}])[{_KANJI}]+(?:[{_OKURI}][{_KANJI}]+)+[{_OKURI}]?")
 _ONE_KANJI = re.compile(f"[{_KANJI}]")
 _WORD = 0.5  # 言葉の一部だけが見つかったとき、これより少なければ無関係とみなす
 _LOOSE = 0.9  # 送り仮名か長音だけが違うとき

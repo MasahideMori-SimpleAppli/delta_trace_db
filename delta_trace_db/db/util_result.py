@@ -1,5 +1,6 @@
 # coding: utf-8
 import json
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
 from delta_trace_db.db.util_copy import UtilCopy
@@ -52,10 +53,34 @@ class UtilResult:
     def json_bytes(value: Any) -> int:
         """
         (en) The size of the value as JSON without spaces, in UTF-8.
+        Floats are counted as the Dart version writes them, so that both versions return the same items.
+
         (ja) 空白の無いJSONにしたときの、UTF-8での大きさです。
+        両言語で返す要素が同じになるように、小数はDart版の書き方で数えます。
+
+        Parameters
+        ----------
+        value: Any
+            The value.
         """
-        return len(json.dumps(UtilNonFinite.encode(value, strict=False), ensure_ascii=False,
-                              separators=(",", ":")).encode("utf-8", "surrogatepass"))
+        v = UtilNonFinite.encode(value, strict=False)
+        return (len(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "surrogatepass"))
+                + UtilResult._float_diff(v))
+
+    @staticmethod
+    def _float_diff(value: Any) -> int:
+        """値の中の小数を Dart で書いたときの長さと、Python で書いたときの長さの差。"""
+        if isinstance(value, dict):
+            return sum([UtilResult._float_diff(v) for v in value.values()])
+        if isinstance(value, list):
+            return sum([UtilResult._float_diff(v) for v in value])
+        if not isinstance(value, float) or value == 0 or 1e-4 <= abs(value) < 1e16 or abs(value) >= 1e21:
+            return 0
+        text = float.__repr__(value)
+        if abs(value) < 1e-6:
+            return -1 if "e-0" in text else 0  # 1e-07 と 1e-7
+        plain = format(Decimal(text), "f")  # 1e-05 と 0.00001、1e+16 と 10000000000000000.0
+        return len(plain) + (2 if abs(value) >= 1e16 else 0) - len(text)
 
     @staticmethod
     def next_offset(q: Query, returned: int, hit_count: int) -> Optional[int]:
