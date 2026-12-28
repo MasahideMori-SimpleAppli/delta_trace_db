@@ -49,7 +49,7 @@ class UtilLlm:
         and fields, and values of the same type as those of the field. Pass it to an LLM that can
         limit its output to a JSON Schema, or use it as the parameters of a tool.
         Then pass the "query" of the output to execute_query_object.
-        To keep it small, it does not allow nested conditions, not_, offset, sorting of an
+        To keep it small, it does not allow nested conditions, ``not_``, offset, sorting of an
         aggregate, new fields and None in an update, and conditions other than a comparison with
         None on fields with mixed types. It grows with the number of collections and fields, so
         for a large database, pass only the collections that are needed.
@@ -57,7 +57,7 @@ class UtilLlm:
         (ja) {"query": クエリ} の JSON Schema を返します。存在するコレクションと項目、
         および項目と同じ型の値だけを許します。出力を JSON Schema に合わせられるLLMに渡すか、
         ツールの引数の定義として使います。出力の "query" は、execute_query_object に渡します。
-        小さく保つため、入れ子の条件、not_、offset、集計結果の並べ替え、更新での新しい項目と
+        小さく保つため、入れ子の条件、``not_`` 、offset、集計結果の並べ替え、更新での新しい項目と
         None、および型が混ざる項目での None との比較以外の条件は許しません。コレクションと項目の
         数に応じて大きくなるため、大きなDBでは、必要なコレクションだけを渡してください。
 

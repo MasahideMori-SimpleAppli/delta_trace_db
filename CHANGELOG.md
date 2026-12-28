@@ -1,4 +1,4 @@
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-12-28)
 
 * If a query in JSON has a wrong or missing value, the new `QueryFormatError` now says where it is and what can be used instead,
   e.g. `Query.type: "serch" cannot be used. Did you mean "search"?`. `UtilQuery.convert_from_json` also raises it.
@@ -43,6 +43,7 @@
 * Improved the description of `start_after` and `end_before` of `Query`: add a field without duplicates, such as an ID, to the end of
   `sort_obj`. Otherwise, items with the same sort values can be skipped if the specified item was updated or deleted.
 * Added a section about the use by AI to the README.
+* Added documentation pages and skills for the new queries, `DryRunQuery` and the use by AI.
 
 ## 0.10.1 (2026-12-28)
 

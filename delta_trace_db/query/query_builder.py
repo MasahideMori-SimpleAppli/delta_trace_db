@@ -1176,14 +1176,14 @@ class QueryBuilder:
         """
         (en) Changes parts of all items that match the condition, such as adding to a number or a list,
         or writing one nested field. Everything else in the items stays as it is.
-        If a change cannot be applied to one of the items (e.g. append_ to a number),
+        If a change cannot be applied to one of the items (e.g. ``append_`` to a number),
         the query fails and nothing is changed.
-        Unlike update, it can also remove fields (remove_), so it needs the patch permission.
+        Unlike update, it can also remove fields (``remove_``), so it needs the patch permission.
 
         (ja) 条件に合う全ての要素の、一部だけを変更します。数への加算、リストへの追加、ネストした項目
         1つの書き換えなどができ、他の部分は変わりません。1件でも変更できないものがあれば
-        （数値への append_ など）、クエリは失敗し、何も変わりません。
-        update と違って項目を消すこともできるため（remove_）、patch の権限が必要です。
+        （数値への ``append_`` など）、クエリは失敗し、何も変わりません。
+        update と違って項目を消すこともできるため（ ``remove_`` ）、patch の権限が必要です。
 
         Parameters
         ----------

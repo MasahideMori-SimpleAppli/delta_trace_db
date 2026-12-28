@@ -42,14 +42,14 @@ class FieldUpdate(CloneableFile):
         Parameters
         ----------
         type_ : EnumFieldUpdateType
-            set_, remove_, increment_, append_, appendUnique_ or removeValues_.
+            ``set_``, ``remove_``, ``increment_``, ``append_``, ``appendUnique_`` or ``removeValues_``.
         field : str
             The field name. Nested fields can be specified with "." (e.g. address.city).
-            Maps on the way are created if they are missing or None (set_, increment_, append_, appendUnique_).
+            Maps on the way are created if they are missing or None (``set_``, ``increment_``, ``append_``, ``appendUnique_``).
         value : Any
-            For set_ and increment_ (a number).
+            For ``set_`` and ``increment_`` (a number).
         values : Optional[List[Any]]
-            For append_, appendUnique_ and removeValues_. Always a list, even for one value.
+            For ``append_``, ``appendUnique_`` and ``removeValues_``. Always a list, even for one value.
 
         Raises
         ------
