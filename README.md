@@ -297,8 +297,9 @@ With `decimal_`, `rational_` and `datetime_`, values are converted at each compa
 
 ## Future plans
 
-Although further optimization is possible, performance improvements have lower priority.  
-The focus will instead be on improving usability and developing surrounding tools.
+DeltaTraceDB will continue to be improved for use from apps, and support for use by AI, such as AI agents and local LLMs,
+will be strengthened.  
+Usability and surrounding tools will also be improved. Although further optimization is possible, it has lower priority.
 
 ## Notes
 
