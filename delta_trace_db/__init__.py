@@ -52,6 +52,7 @@ from delta_trace_db.query.query_result import QueryResult
 from delta_trace_db.query.raw_query_builder import RawQueryBuilder
 from delta_trace_db.query.transaction_query import TransactionQuery
 from delta_trace_db.query.transaction_query_result import TransactionQueryResult
+from delta_trace_db.query.util_llm import UtilLlm
 from delta_trace_db.query.util_query import UtilQuery
 from delta_trace_db.query.util_csv import CsvFormatError, EnumCsvErrorKind, UtilCsv
 
@@ -106,6 +107,7 @@ __all__ = [
     "RawQueryBuilder",
     "TransactionQuery",
     "TransactionQueryResult",
+    "UtilLlm",
     "UtilQuery",
     "QueryFormatError",
     "DryRunQuery",

@@ -15,6 +15,8 @@
   If items were left out because of the limit, `QueryResult.is_truncated` is true, and `next_offset` is set if the rest can be
   obtained with `offset`.
 * Added `QueryResult.to_short_dict`, which leaves out the parts that have no meaning, e.g. to show the result to an AI.
+* Added `UtilLlm` for local LLMs. From the result of `getSchema`, `query_schema` makes a JSON Schema of the queries (`search`,
+  `aggregate`, `update` and `delete`), and `schema_text` makes a short text for a prompt.
 * Earlier versions ignore the new parameters of `Query`, reject `getSchema` and `DryRunQuery`, and cannot load permissions that
   contain `getSchema`. If you use them, update both the server and the apps.
 * Sorting: a query in JSON with a wrong `vType` in `SingleSort` now fails, the same as in the Dart version. Previously, it was
