@@ -1,5 +1,12 @@
 import 'dart:math' as math;
 
+/// (en) The maximum number of characters (code points) of the text to look for.
+/// The time is proportional to the length and to the amount of data.
+///
+/// (ja) 探す文章の長さの上限（文字数、コードポイント単位）です。
+/// 時間は、長さとデータの量の積に比例します。
+const int maxTextLength = 1000;
+
 const String _half = "ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ";
 const String _full = "をぁぃぅぇぉゃゅょっーあいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん";
 const String _voicedHalf = "ｳｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾊﾋﾌﾍﾎ";

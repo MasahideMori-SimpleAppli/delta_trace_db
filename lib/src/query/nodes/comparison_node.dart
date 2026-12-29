@@ -772,8 +772,12 @@ class FieldMatchesRegex extends QueryNode {
   final String pattern;
 
   /// (en) Query node for "RegExp(pattern).hasMatch(field)" operation.
+  /// A pattern such as "(a+)+$" can block the process for a long time.
+  /// Do not use patterns from untrusted users.
   ///
   /// (ja) "RegExp(pattern).hasMatch(field)" 演算のためのクエリノード。
+  /// "(a+)+$" のようなパターンは、処理を長時間止めることがあります。
+  /// 信頼できない利用者からのパターンは使わないでください。
   ///
   /// * [field] : The target variable name.
   /// * [pattern] : The compare pattern of regex.

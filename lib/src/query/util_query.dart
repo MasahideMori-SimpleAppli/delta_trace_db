@@ -82,6 +82,8 @@ class UtilQuery {
   /// the target, and the copyCollection permission on the new collection.
   /// If skipDuplicateKeys is specified, the search or searchOne permission on
   /// the target is also required.
+  /// If denyRegex of the target's permission is true, a queryNode that contains
+  /// FieldMatchesRegex is not permitted.
   ///
   /// (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
   /// 結合を含む aggregate クエリでは、結合する各コレクションの search または
@@ -90,6 +92,8 @@ class UtilQuery {
   /// 複製先の copyCollection の権限が必要です。
   /// skipDuplicateKeys を指定した場合は、対象の search または searchOne の
   /// 権限も必要です。
+  /// 対象の権限の denyRegex が true の場合、FieldMatchesRegex を含む queryNode は
+  /// 許可されません。
   ///
   /// * [q] : The query you want to look up.
   /// * [collectionPermissions] : The permissions of the user performing
@@ -149,6 +153,7 @@ class UtilQuery {
           if (!p.allows.contains(q.type)) {
             return false;
           }
+          if (p.denyRegex && _hasRegex(q.queryNode)) return false;
           // 重複の有無から既存の値を推測できるため、読み取り権限が必要。
           if (q.skipDuplicateKeys != null &&
               !canRead(q.target, collectionPermissions)) {
@@ -177,6 +182,13 @@ class UtilQuery {
     return p.allows.contains(EnumQueryType.search) ||
         p.allows.contains(EnumQueryType.searchOne);
   }
+
+  static bool _hasRegex(QueryNode? node) => switch (node) {
+    AndNode() => node.conditions.any(_hasRegex),
+    OrNode() => node.conditions.any(_hasRegex),
+    NotNode() => _hasRegex(node.condition),
+    _ => node is FieldMatchesRegex,
+  };
 
   static bool _isAllowed(
     String collection,

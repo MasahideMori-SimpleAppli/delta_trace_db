@@ -923,7 +923,8 @@ class QueryBuilder {
   /// 意味ではなく文字を比べるため、「京都」で「東京都」も見つかります。
   ///
   /// * [target] : The collection name in DB.
-  /// * [text] : The words to look for. A sentence can also be used.
+  /// * [text] : The words to look for, up to 1000 characters.
+  /// A sentence can also be used.
   /// Words with the same meaning can be joined with "|", such as "undo|cancel".
   /// * [textFields] : The fields to look in. If null, all strings in the items
   /// are used, including nested ones.

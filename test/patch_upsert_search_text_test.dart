@@ -433,19 +433,18 @@ void main() {
   });
 
   test("searchText with a long text", () {
-    // 時間が長さの2乗になると、このテストは終わらない。
     final db = _db([
-      {"t": "あああ"},
+      {"t": "漢字"},
     ]);
-    for (final text in [
-      "あ" * 200000,
-      "${"漢" * 200000}abc",
-      "あ${"_" * 200000}あ",
-    ]) {
-      final r = db.executeQuery(
-        RawQueryBuilder.searchText(target: "c", text: text).build(),
-      );
-      expect(r.isSuccess, true);
+    QueryResult search(String text) => db.executeQuery(
+      RawQueryBuilder.searchText(target: "c", text: text).build(),
+    );
+    // 絵文字も1文字と数える。
+    for (final c in ["漢", "ー", "😀"]) {
+      expect(search(c * 1000).isSuccess, true);
+      final r = search(c * 1001);
+      expect(r.isSuccess, false);
+      expect(r.errorMessage, "text must be 1000 characters or less.");
     }
   });
 }

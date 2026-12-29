@@ -505,6 +505,9 @@ class Collection extends CloneableFile {
     if ((q.offset ?? 0) < 0 || (q.limit ?? 0) < 0) {
       throw ArgumentError("offset and limit must be 0 or greater.");
     }
+    if (q.text!.runes.length > maxTextLength) {
+      return _failed(q, "text must be $maxTextLength characters or less.");
+    }
     final TextSearch search = TextSearch(q.text!);
     if (search.words.isEmpty) {
       return _failed(q, "text has no words to look for.");

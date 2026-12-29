@@ -70,4 +70,45 @@ void main() {
     expect(tr5.isSuccess, true);
     expect(tr6.isSuccess, false);
   });
+
+  test("denyRegex", () {
+    final db = DeltaTraceDatabase();
+    final regex = FieldMatchesRegex("a", "x");
+    final plain = FieldEquals("a", "x");
+    final deny = Permission([EnumQueryType.search], denyRegex: true);
+    final allow = Permission([EnumQueryType.search]);
+
+    bool ok(QueryNode node, Permission p) {
+      final q = QueryBuilder.search(target: "user", queryNode: node).build();
+      final results = {
+        for (final i in [
+          q,
+          q.toDict(),
+          TransactionQuery(queries: [q]),
+          DryRunQuery(q),
+        ])
+          db
+              .executeQueryObject(i, collectionPermissions: {"user": p})
+              .isSuccess,
+      };
+      return results.single;
+    }
+
+    for (final node in [
+      regex,
+      AndNode([plain, regex]),
+      OrNode([plain, NotNode(regex)]),
+    ]) {
+      expect(ok(node, deny), false);
+      expect(ok(node, Permission.fromDict(deny.toDict())), false);
+      expect(ok(node, allow), true);
+    }
+    expect(ok(AndNode([plain, NotNode(plain)]), deny), true);
+    expect(deny == allow, false);
+    // 以前の版で保存したもの。
+    final old = Permission.fromDict({
+      "allows": ["search"],
+    });
+    expect(old.denyRegex, false);
+  });
 }
