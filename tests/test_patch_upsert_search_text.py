@@ -174,11 +174,6 @@ def test_search_text_in_japanese_and_english():
     assert not db.execute_query(B.search_text("c", "、。").build()).is_success
 
 
-def test_search_text_with_a_long_text():
-    db = make({"t": "あああ"})  # 時間が長さの2乗になると、このテストは終わらない。
-    assert len(find(db, "あ" * 200000)) <= 1
-
-
 def test_scores_follow_the_size_limit():
     db = make(*[{"t": f"設計 {i}"} for i in range(5)])
     r = db.execute_query(B.search_text("c", "設計").set_max_result_bytes(50).build())
@@ -204,10 +199,11 @@ def test_permissions():
 
 
 def test_search_text_with_a_long_text():
-    # 時間が長さの2乗になると、このテストは終わらない。
     db = make({"t": "漢字"})
-    for text in ("漢" * 200000 + "abc", "あ" + "_" * 200000 + "あ"):
-        assert db.execute_query(B.search_text("c", text).build()).is_success
+    for c in ("漢", "ー", "😀"):  # 絵文字も1文字と数える
+        assert db.execute_query(B.search_text("c", c * 1000).build()).is_success
+        r = db.execute_query(B.search_text("c", c * 1001).build())
+        assert not r.is_success and r.error_message == "text must be 1000 characters or less."
 
 
 def test_warnings():

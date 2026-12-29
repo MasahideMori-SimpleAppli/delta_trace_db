@@ -9,9 +9,9 @@ from delta_trace_db.query.enum_query_type import EnumQueryType
 
 class Permission(CloneableFile):
     className: str = "Permission"
-    version: str = "1"
+    version: str = "2"
 
-    def __init__(self, allows: List[EnumQueryType]):
+    def __init__(self, allows: List[EnumQueryType], deny_regex: bool = False):
         """
         (en) This class deals with database permissions.
 
@@ -23,6 +23,9 @@ class Permission(CloneableFile):
             Only calls of the specified type are allowed.
             If you attempt to process a query of a type not specified here,
             the QueryResult will return false.
+        deny_regex: bool
+            If True, queries whose query_node contains FieldMatchesRegex are not permitted.
+            Versions before 0.11.3 ignore this.
 
         Raises
         ------
@@ -33,6 +36,7 @@ class Permission(CloneableFile):
         if allows is None:
             raise ValueError("allows cannot be None")
         self.allows: List[EnumQueryType] = allows
+        self.deny_regex: bool = deny_regex
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Permission":
@@ -43,7 +47,7 @@ class Permission(CloneableFile):
             if enum_val is None:
                 raise ValueError("Invalid EnumQueryType")
             allows.append(enum_val)
-        return cls(allows)
+        return cls(allows, deny_regex=src.get("denyRegex", False))
 
     @override
     def clone(self) -> "Permission":
@@ -55,13 +59,14 @@ class Permission(CloneableFile):
         return {
             "className": self.className,
             "version": self.version,
-            "allows": m_allows
+            "allows": m_allows,
+            "denyRegex": self.deny_regex,
         }
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Permission):
             return False
-        return self.allows == other.allows
+        return self.allows == other.allows and self.deny_regex == other.deny_regex
 
     def __hash__(self) -> int:
-        return hash(UtilObjectHash.calc_list(self.allows))
+        return hash((UtilObjectHash.calc_list(self.allows), self.deny_regex))

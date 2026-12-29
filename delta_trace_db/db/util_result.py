@@ -64,7 +64,8 @@ class UtilResult:
             The value.
         """
         v = UtilNonFinite.encode(value, strict=False)
-        return (len(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "surrogatepass"))
+        # 対になっていないサロゲートは、Dart版と同じく \ud800 のような6文字で数える。
+        return (len(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "backslashreplace"))
                 + UtilResult._float_diff(v))
 
     @staticmethod

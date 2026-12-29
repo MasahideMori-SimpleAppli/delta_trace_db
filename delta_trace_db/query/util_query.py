@@ -2,6 +2,9 @@
 from typing import Any, Dict, Optional
 
 from delta_trace_db.query.cause.permission import Permission
+from delta_trace_db.query.nodes.comparison_node import FieldMatchesRegex
+from delta_trace_db.query.nodes.logical_node import AndNode, OrNode, NotNode
+from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
 from delta_trace_db.query.query_format_error import QueryFormatError
 from delta_trace_db.query.dry_run_query import DryRunQuery
@@ -118,6 +121,8 @@ class UtilQuery:
         the target, and the copyCollection permission on the new collection.
         If skip_duplicate_keys is specified, the search or searchOne permission on
         the target is also required.
+        If deny_regex of the target's permission is True, a query_node that contains
+        FieldMatchesRegex is not permitted.
 
         (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
         結合を含む aggregate クエリでは、結合する各コレクションの search または
@@ -125,6 +130,7 @@ class UtilQuery:
         copyCollection クエリでは、複製元の search または searchOne の権限と、
         複製先の copyCollection の権限が必要です。
         skip_duplicate_keys を指定した場合は、対象の search または searchOne の権限も必要です。
+        対象の権限の deny_regex が True の場合、FieldMatchesRegex を含む query_node は許可されません。
 
         Parameters
         ----------
@@ -170,6 +176,8 @@ class UtilQuery:
         p: Permission = collection_permissions[q.target]
         if q.type not in p.allows:
             return False
+        if p.deny_regex and UtilQuery._has_regex(q.query_node):
+            return False
         # 重複の有無から既存の値を推測できるため、読み取り権限が必要。
         if q.skip_duplicate_keys is not None and not UtilQuery.can_read(q.target, collection_permissions):
             return False
@@ -189,6 +197,14 @@ class UtilQuery:
         if p is None:
             return False
         return EnumQueryType.search in p.allows or EnumQueryType.searchOne in p.allows
+
+    @staticmethod
+    def _has_regex(node: Optional[QueryNode]) -> bool:
+        if isinstance(node, (AndNode, OrNode)):
+            return any(UtilQuery._has_regex(c) for c in node.conditions)
+        if isinstance(node, NotNode):
+            return UtilQuery._has_regex(node.condition)
+        return isinstance(node, FieldMatchesRegex)
 
     @staticmethod
     def _is_allowed(collection: str, type_: EnumQueryType, perms: Dict[str, Permission]) -> bool:

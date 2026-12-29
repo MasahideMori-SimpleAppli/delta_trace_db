@@ -8,7 +8,7 @@ from delta_trace_db.db.util_mask import UtilMask
 from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.db.util_paging import UtilPaging
 from delta_trace_db.db.util_result import UtilResult
-from delta_trace_db.db.util_text import TextSearch, collect_text
+from delta_trace_db.db.util_text import MAX_TEXT_LENGTH, TextSearch, collect_text
 from delta_trace_db.query.field_update import FieldUpdate
 from delta_trace_db.query.nodes.query_node import QueryNode
 from delta_trace_db.query.query import Query
@@ -475,6 +475,9 @@ class Collection(CloneableFile):
         for name, value in (("offset", q.offset), ("limit", q.limit)):
             if value is not None and value < 0:
                 raise ValueError(f"{name} must be 0 or greater.")
+        if len(q.text) > MAX_TEXT_LENGTH:
+            return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0,
+                               f"text must be {MAX_TEXT_LENGTH} characters or less.")
         search = TextSearch(q.text)
         if not search.words:
             return QueryResult(False, q.target, q.type, [], len(self._data), 0, 0, "text has no words to look for.")

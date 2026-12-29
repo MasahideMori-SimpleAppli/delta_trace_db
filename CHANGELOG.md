@@ -1,3 +1,11 @@
+## 0.11.3 (2026-12-29)
+
+* `searchText` now fails if `text` is longer than 1000 characters, because long texts take a long time with a lot of data.
+* Added `deny_regex` to `Permission`. If true, queries that contain `FieldMatchesRegex` are not permitted on the collection.
+  The default is false. Earlier versions ignore it, so update the server before using it.
+* `max_result_bytes` now counts unpaired surrogates in strings as the Dart version writes them.
+* Improved the documentation on `searchText` and `FieldMatchesRegex`.
+
 ## 0.11.2 (2026-12-29)
 
 * Fixed a bug where `searchText` took a very long time (proportional to the square of the length) if the text had a long run of kanji.

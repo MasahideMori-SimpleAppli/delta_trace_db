@@ -182,10 +182,10 @@ def test_max_result_bytes(db):
             R.get_all(target="c").set_max_result_bytes(wrong).build()
 
 
-def test_max_result_bytes_counts_floats_as_dart():
+def test_max_result_bytes_counts_as_dart():
     # Dart版のテストと同じ値。
-    values = [1e16, 1.5e20, 1e21, 1e-4, 1.5e-5, 1e-6, 1e-7, 1.5e-10, -1e16, 0.0, 1e300, 1.5]
-    sizes = [19, 23, 5, 6, 8, 8, 4, 7, 20, 3, 6, 3]
+    values = [1e16, 1.5e20, 1e21, 1e-4, 1.5e-5, 1e-6, 1e-7, 1.5e-10, -1e16, 0.0, 1e300, 1.5, "\ud800", "😀"]
+    sizes = [19, 23, 5, 6, 8, 8, 4, 7, 20, 3, 6, 3, 8, 6]
     for v, size in zip(values, sizes):
         db = DeltaTraceDatabase()
         db.execute_query(RawQueryBuilder.add("c", [{"v": v}]).build())

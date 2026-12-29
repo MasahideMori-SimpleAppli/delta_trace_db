@@ -1292,7 +1292,7 @@ class QueryBuilder:
         target: str
             The collection name in DB.
         text: str
-            The words to look for. A sentence can also be used.
+            The words to look for, up to 1000 characters. A sentence can also be used.
             Words with the same meaning can be joined with "|", such as "undo|cancel".
         text_fields: Optional[List[str]]
             The fields to look in. If None, all strings in the items are used, including nested ones.
