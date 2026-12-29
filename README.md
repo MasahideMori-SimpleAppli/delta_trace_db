@@ -28,6 +28,8 @@ This allows you to build rich and highly detailed operation logs suitable for se
   Store such values as strings (e.g. `"10.50"`), not as numbers.
 - Python version available.  
   → https://pypi.org/project/delta-trace-db/
+- A disk-based version, which saves every change and keeps the history, is available for desktop apps and command line tools.  
+  → https://pub.dev/packages/delta_trace_db_disk
 - GUI editor for DB content is available.  
   → https://github.com/MasahideMori-SimpleAppli/delta_trace_studio
 
