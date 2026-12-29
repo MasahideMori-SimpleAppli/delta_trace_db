@@ -21,6 +21,8 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
   値は数値ではなく文字列（例：`"10.50"`）で保存してください。
 - フロントエンド用にはDart 版があります。  
   → https://pub.dev/packages/delta_trace_db
+- 全ての変更を保存し、履歴も残すディスク保存版もあります。  
+  → https://pypi.org/project/delta-trace-db-disk/
 - DB の内容を編集できる GUI ツールもあります。  
   → https://github.com/MasahideMori-SimpleAppli/delta_trace_studio
 

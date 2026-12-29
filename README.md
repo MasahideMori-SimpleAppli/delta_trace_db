@@ -27,6 +27,8 @@ This allows you to build rich and highly detailed operation logs suitable for se
   Store such values as strings (e.g. `"10.50"`), not as numbers.
 - There is a Dart version for the front end.  
   → https://pub.dev/packages/delta_trace_db
+- A disk-based version, which saves every change and keeps the history, is also available.  
+  → https://pypi.org/project/delta-trace-db-disk/
 - GUI editor for DB content is under available.   
   → https://github.com/MasahideMori-SimpleAppli/delta_trace_studio
 
