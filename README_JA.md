@@ -33,9 +33,14 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 📘 [オンラインドキュメント](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
 🤖 [AI コーディングアシスタント向けの Agent Skills](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
-Python 用のスキル（[skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_py/tree/main/delta_trace_db/.agents/skills/delta-trace-db-python)）を使うと、
-API を毎回説明しなくても、AI コーディングアシスタントが DeltaTraceDB のコードを正しく書けるようになります。  
-スキルはこのパッケージに同梱されています。プロジェクトで `uvx library-skills` を実行すると導入できます（Claude Code の場合は `--claude` を付けてください）。
+Python 用のスキル（[skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_py/tree/main/delta_trace_db/.agents/skills/delta-trace-db-python)）はこのパッケージに同梱されています。プロジェクトで次のコマンドを実行すると導入できます。
+
+```bash
+uvx library-skills --claude
+```
+
+`--claude` は Claude Code 用です。ほかのアシスタントでは外せます。  
+API を毎回説明しなくても、AI コーディングアシスタントが DeltaTraceDB のコードを正しく書けるようになります。
 
 ## AIからの使いやすさ
 

@@ -39,9 +39,14 @@ For detailed usage, including how to write queries, see the documentation:
 📘 [Online Documentation](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
 🤖 [Agent Skills for AI coding assistants](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
-With the skill for Python ([skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_py/tree/main/delta_trace_db/.agents/skills/delta-trace-db-python)),
-AI coding assistants can write DeltaTraceDB code correctly without you explaining the API each time.  
-The skill is included in this package. Run `uvx library-skills` in your project to install it (add `--claude` for Claude Code).
+The skill for Python ([skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_py/tree/main/delta_trace_db/.agents/skills/delta-trace-db-python)) is included in this package. Run this in your project to install it:
+
+```bash
+uvx library-skills --claude
+```
+
+`--claude` is for Claude Code. You can omit it for other assistants.  
+With it, AI coding assistants can write DeltaTraceDB code correctly without you explaining the API each time.
 
 ## Designed for use by AI
 
