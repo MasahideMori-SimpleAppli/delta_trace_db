@@ -1,3 +1,8 @@
+## Unreleased
+
+* The repository was merged into that of the Dart version. This package is now in `python/` of
+  https://github.com/MasahideMori-SimpleAppli/delta_trace_db .
+
 ## 0.11.4 (2026-12-30)
 
 * The Agent Skill for AI coding assistants is now included in this package.

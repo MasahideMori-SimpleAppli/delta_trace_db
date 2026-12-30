@@ -25,7 +25,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MasahideMori-SimpleAppli/delta_trace_db_py"
+Homepage = "https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/python"
 
 [tool.setuptools.package-data]
 delta_trace_db = [".agents/skills/**/*"]

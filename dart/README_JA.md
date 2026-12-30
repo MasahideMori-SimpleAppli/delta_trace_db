@@ -32,7 +32,7 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 📘 [オンラインドキュメント](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
 🤖 [AI コーディングアシスタント向けの Agent Skills](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
-Dart 用のスキル（[skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/skills/delta-trace-db-dart)）はこのパッケージに同梱されています。プロジェクトで次のコマンドを実行すると導入できます。
+Dart 用のスキル（[skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/dart/skills/delta-trace-db-dart)）はこのパッケージに同梱されています。プロジェクトで次のコマンドを実行すると導入できます。
 
 ```bash
 dart run skills@ get

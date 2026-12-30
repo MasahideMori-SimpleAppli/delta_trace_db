@@ -1,6 +1,8 @@
 ## Unreleased
 
 * Fixed an exception of `Query.fromDict` if `cause` is an empty map. It is now treated as no cause, as in the Python version.
+* The repository now contains both the Dart and Python versions, and this package was moved to `dart/`.
+  If you use this package directly from Git, add `path: dart` to the dependency.
 
 ## 0.11.4 (2026-12-30)
 
@@ -64,6 +66,8 @@
   values without `default` needs new cases.
 * `merge`: a list or map that contains `NaN` no longer matches itself when the same collection is used as both `base` and
   `source`, the same as in the Python version.
+* The repository now contains both the Dart and Python versions, and this package was moved to `dart/`.
+  If you use this package directly from Git, add `path: dart` to the dependency.
 * Fixed a `Collection` obtained with `db.collection()` becoming outdated after a failed transaction. The database itself was
   restored correctly, but the `Collection` kept the canceled changes and did not get later ones.
   Rolling back a transaction is also faster now.

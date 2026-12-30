@@ -1,9 +1,9 @@
 # delta_trace_db
 
 (en)Japanese ver
-is [here](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/blob/main/README_JA.md).  
+is [here](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/blob/main/dart/README_JA.md).  
 (ja)
-この解説の日本語版は[ここ](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/blob/main/README_JA.md)
+この解説の日本語版は[ここ](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/blob/main/dart/README_JA.md)
 にあります。
 
 ## Overview
@@ -40,7 +40,7 @@ For detailed usage, including how to write queries, see the documentation:
 📘 [Online Documentation](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
 🤖 [Agent Skills for AI coding assistants](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
-The skill for Dart ([skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/skills/delta-trace-db-dart)) is included in this package. Run this in your project to install it:
+The skill for Dart ([skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/dart/skills/delta-trace-db-dart)) is included in this package. Run this in your project to install it:
 
 ```bash
 dart run skills@ get
