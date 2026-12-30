@@ -2,6 +2,7 @@
 
 * The repository was merged into that of the Dart version. This package is now in `python/` of
   https://github.com/MasahideMori-SimpleAppli/delta_trace_db .
+* Updated the Agent Skill on the order of strings, because the Dart version now uses the same order as this package.
 
 ## 0.11.4 (2026-12-30)
 

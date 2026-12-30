@@ -29,4 +29,31 @@ class UtilCompare {
       value is Iterable || value is Map
       ? values.any((v) => _equality.equals(v, value))
       : values.contains(value);
+
+  /// (en) Compares strings in the order of Unicode code points.
+  /// String.compareTo uses the order of UTF-16 code units, in which characters
+  /// above U+FFFF, such as emoji, come before U+E000 to U+FFFF.
+  ///
+  /// (ja) 文字列を Unicode のコードポイント順で比較します。
+  /// String.compareTo は UTF-16 の順のため、絵文字などの U+FFFF を超える文字が
+  /// U+E000 から U+FFFF の文字より前になります。
+  ///
+  /// * [a] : The left value.
+  /// * [b] : The right value.
+  ///
+  /// Returns a negative value if a < b, 0 if equal, a positive value if a > b.
+  static int compareStrings(String a, String b) {
+    final int n = a.length < b.length ? a.length : b.length;
+    for (int i = 0; i < n; i++) {
+      final int x = a.codeUnitAt(i);
+      final int y = b.codeUnitAt(i);
+      if (x == y) continue;
+      // 片方だけがサロゲート（U+FFFF を超える文字の一部）なら、そちらが後。
+      if (x >= 0xD800 && y >= 0xD800 && (x < 0xE000) != (y < 0xE000)) {
+        return x < 0xE000 ? 1 : -1;
+      }
+      return x - y;
+    }
+    return a.length - b.length;
+  }
 }

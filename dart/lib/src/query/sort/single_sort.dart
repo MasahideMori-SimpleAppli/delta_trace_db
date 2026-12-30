@@ -1,4 +1,5 @@
 import 'package:file_state_manager/file_state_manager.dart';
+import 'package:delta_trace_db/src/query/util_compare.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 import 'package:delta_trace_db/src/query/util_date_time.dart';
 import 'package:delta_trace_db/src/query/util_portable_numeric.dart';
@@ -189,6 +190,8 @@ class SingleSort extends CloneableFile implements AbstractSort {
             final int aInt = aValue ? 1 : 0;
             final int bInt = bValue ? 1 : 0;
             result = aInt.compareTo(bInt);
+          } else if (aValue is String && bValue is String) {
+            result = UtilCompare.compareStrings(aValue, bValue);
           } else if (aValue is Comparable && bValue is Comparable) {
             // JavaScript では 2.0 の型が int になり区別できないため、数値同士なら型を調べない。
             final bool isJsNum =

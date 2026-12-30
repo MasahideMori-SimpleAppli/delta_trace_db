@@ -60,8 +60,8 @@ void main() {
   });
 
   test('order of strings and large numbers', () {
+    expect(FieldGreaterThan('a', 'Ａ').evaluate({'a': '😀'}), true);
     // Python版とは異なる。
-    expect(FieldGreaterThan('a', 'Ａ').evaluate({'a': '😀'}), false);
     expect(
       FieldEquals('a', 9007199254740992.0).evaluate({'a': 9007199254740993}),
       true,

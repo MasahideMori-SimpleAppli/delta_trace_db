@@ -363,15 +363,20 @@ class FieldGreaterThan extends QueryNode {
         case EnumValueType.rational_:
           return UtilPortableNumeric.compare(fValue, value, vType) > 0;
         case EnumValueType.string_:
-          return fValue.toString().compareTo(value.toString()) > 0;
+          return UtilCompare.compareStrings(
+                fValue.toString(),
+                value.toString(),
+              ) >
+              0;
         case EnumValueType.stringIgnoreCase_:
-          return fValue.toString().toLowerCase().compareTo(
+          return UtilCompare.compareStrings(
+                fValue.toString().toLowerCase(),
                 value.toString().toLowerCase(),
               ) >
               0;
         case EnumValueType.auto_:
           if (fValue is String && value is String) {
-            return fValue.compareTo(value) > 0;
+            return UtilCompare.compareStrings(fValue, value) > 0;
           }
           return fValue > value;
         case EnumValueType.boolean_:
@@ -485,15 +490,20 @@ class FieldLessThan extends QueryNode {
         case EnumValueType.rational_:
           return UtilPortableNumeric.compare(fValue, value, vType) < 0;
         case EnumValueType.string_:
-          return fValue.toString().compareTo(value.toString()) < 0;
+          return UtilCompare.compareStrings(
+                fValue.toString(),
+                value.toString(),
+              ) <
+              0;
         case EnumValueType.stringIgnoreCase_:
-          return fValue.toString().toLowerCase().compareTo(
+          return UtilCompare.compareStrings(
+                fValue.toString().toLowerCase(),
                 value.toString().toLowerCase(),
               ) <
               0;
         case EnumValueType.auto_:
           if (fValue is String && value is String) {
-            return fValue.compareTo(value) < 0;
+            return UtilCompare.compareStrings(fValue, value) < 0;
           }
           return fValue < value;
         case EnumValueType.boolean_:
@@ -607,15 +617,20 @@ class FieldGreaterThanOrEqual extends QueryNode {
         case EnumValueType.rational_:
           return UtilPortableNumeric.compare(fValue, value, vType) >= 0;
         case EnumValueType.string_:
-          return fValue.toString().compareTo(value.toString()) >= 0;
+          return UtilCompare.compareStrings(
+                fValue.toString(),
+                value.toString(),
+              ) >=
+              0;
         case EnumValueType.stringIgnoreCase_:
-          return fValue.toString().toLowerCase().compareTo(
+          return UtilCompare.compareStrings(
+                fValue.toString().toLowerCase(),
                 value.toString().toLowerCase(),
               ) >=
               0;
         case EnumValueType.auto_:
           if (fValue is String && value is String) {
-            return fValue.compareTo(value) >= 0;
+            return UtilCompare.compareStrings(fValue, value) >= 0;
           }
           return fValue >= value;
         case EnumValueType.boolean_:
@@ -729,15 +744,20 @@ class FieldLessThanOrEqual extends QueryNode {
         case EnumValueType.rational_:
           return UtilPortableNumeric.compare(fValue, value, vType) <= 0;
         case EnumValueType.string_:
-          return fValue.toString().compareTo(value.toString()) <= 0;
+          return UtilCompare.compareStrings(
+                fValue.toString(),
+                value.toString(),
+              ) <=
+              0;
         case EnumValueType.stringIgnoreCase_:
-          return fValue.toString().toLowerCase().compareTo(
+          return UtilCompare.compareStrings(
+                fValue.toString().toLowerCase(),
                 value.toString().toLowerCase(),
               ) <=
               0;
         case EnumValueType.auto_:
           if (fValue is String && value is String) {
-            return fValue.compareTo(value) <= 0;
+            return UtilCompare.compareStrings(fValue, value) <= 0;
           }
           return fValue <= value;
         case EnumValueType.boolean_:

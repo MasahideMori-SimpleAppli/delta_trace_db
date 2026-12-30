@@ -22,8 +22,9 @@ from delta_trace_db import AggregateGroupKey, Aggregation, EnumAggregateType
 logging.disable(logging.CRITICAL)
 B, U = RawQueryBuilder, EnumFieldUpdateType
 MESSAGES = {"executeQuery": "execute_query", "(mustAffectAtLeastOne=true)": "(mustAffectAtLeastOne=True)"}
-# 絵文字と、全角英数・半角カナ（U+E000 から U+FFFF）を混ぜない。文字列の大小が、Dart は UTF-16、Python は文字の番号の順で違うため
-WORDS = ["apple", "Banana", "りんご", "東京タワー", "カタカナ", "", "a b", "😀", "10", "2.5"]
+# 絵文字と、全角英数・半角カナ（U+E000 から U+FFFF）は、UTF-16 の順とコードポイントの順で大小が逆になる
+WORDS = ["apple", "Banana", "りんご", "東京タワー", "カタカナ", "", "a b", "😀", "ｱｲｳ", "ＡＢＣ", "ｱ😀", "😀ｱ",
+         "10", "2.5"]
 
 
 def value(r, depth=0):

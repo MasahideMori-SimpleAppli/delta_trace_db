@@ -1,5 +1,7 @@
 ## Unreleased
 
+* Strings are now sorted and compared (`>`, `<`, `>=`, `<=`) in the order of Unicode code points, as in the Python version.
+  Only comparisons of characters above U+FFFF, such as emoji, with U+E000 to U+FFFF, such as full-width letters and half-width katakana, are affected.
 * Fixed an exception of `Query.fromDict` if `cause` is an empty map. It is now treated as no cause, as in the Python version.
 * The repository now contains both the Dart and Python versions, and this package was moved to `dart/`.
   If you use this package directly from Git, add `path: dart` to the dependency.

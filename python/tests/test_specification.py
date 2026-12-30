@@ -58,8 +58,8 @@ def test_regular_expressions():
 
 
 def test_order_of_strings_and_large_numbers():
-    # Dart版とは異なる。
     assert FieldGreaterThan("a", "Ａ").evaluate({"a": "😀"}) is True
+    # Dart版とは異なる。
     assert FieldEquals("a", 9007199254740992.0).evaluate({"a": 9007199254740993}) is False
 
 
