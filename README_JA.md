@@ -32,8 +32,9 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 📘 [オンラインドキュメント](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
 🤖 [AI コーディングアシスタント向けの Agent Skills](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
-Dart 用のスキル（[skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_docs/tree/main/skills/delta-trace-db-dart)）を使うと、
-API を毎回説明しなくても、AI コーディングアシスタントが DeltaTraceDB のコードを正しく書けるようになります。
+Dart 用のスキル（[skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/skills/delta-trace-db-dart)）を使うと、
+API を毎回説明しなくても、AI コーディングアシスタントが DeltaTraceDB のコードを正しく書けるようになります。  
+スキルはこのパッケージに同梱されています。プロジェクトで `dart run skills@ get` を実行すると導入できます。
 
 ## AIからの使いやすさ
 

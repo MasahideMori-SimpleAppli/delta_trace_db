@@ -40,8 +40,9 @@ For detailed usage, including how to write queries, see the documentation:
 📘 [Online Documentation](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/)
 
 🤖 [Agent Skills for AI coding assistants](https://masahidemori-simpleappli.github.io/delta_trace_db_docs/ai_prompt.html)  
-With the skill for Dart ([skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db_docs/tree/main/skills/delta-trace-db-dart)),
-AI coding assistants can write DeltaTraceDB code correctly without you explaining the API each time.
+With the skill for Dart ([skills/delta-trace-db-dart](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/skills/delta-trace-db-dart)),
+AI coding assistants can write DeltaTraceDB code correctly without you explaining the API each time.  
+The skill is included in this package. Run `dart run skills@ get` in your project to install it.
 
 ## Designed for use by AI
 

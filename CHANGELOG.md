@@ -1,3 +1,8 @@
+## Unreleased
+
+* The Agent Skill for AI coding assistants is now included in this package.
+* Improved the README and the skills on the disk-based version (delta_trace_db_disk).
+
 ## 0.11.3 (2026-12-29)
 
 * `searchText` now fails if `text` is longer than 1000 characters, because long texts take a long time with a lot of data.
