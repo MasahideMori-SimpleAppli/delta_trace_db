@@ -1,4 +1,4 @@
-## Unreleased
+## 0.11.4 (2026-12-30)
 
 * The Agent Skill for AI coding assistants is now included in this package.
 * Improved the README and the skills on the disk-based version (delta_trace_db_disk).
