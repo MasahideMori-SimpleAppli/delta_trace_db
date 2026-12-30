@@ -35,4 +35,11 @@ void main() {
       {'name': 'A', 'age': 5},
     ]);
   });
+
+  test("an empty cause is treated as no cause", () {
+    final Map<String, dynamic> src = RawQueryBuilder.getAll(
+      target: "users",
+    ).build().toDict();
+    expect(Query.fromDict({...src, "cause": <String, dynamic>{}}).cause, null);
+  });
 }

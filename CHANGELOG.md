@@ -1,3 +1,7 @@
+## Unreleased
+
+* Fixed an exception of `Query.fromDict` if `cause` is an empty map. It is now treated as no cause, as in the Python version.
+
 ## 0.11.4 (2026-12-30)
 
 * The Agent Skill for AI coding assistants is now included in this package.

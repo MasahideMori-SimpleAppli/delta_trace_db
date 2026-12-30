@@ -325,7 +325,7 @@ class Query extends CloneableFile {
       matchKeys: _strings(src, "matchKeys"),
       text: _value(src, "text", "a string"),
       textFields: _strings(src, "textFields"),
-      cause: cause != null ? Cause.fromDict(cause) : null,
+      cause: cause == null || cause.isEmpty ? null : Cause.fromDict(cause),
     );
   }
 
