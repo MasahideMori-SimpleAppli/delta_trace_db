@@ -59,12 +59,12 @@ class SingleSort(AbstractSort):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "SingleSort":
-        field = QueryFormatError.require(src, "field", "SingleSort")
-        is_reversed = src.get("reversed", False)
+        field = QueryFormatError.value(src, "field", "a string", "SingleSort", True)
+        is_reversed = QueryFormatError.value(src, "reversed", "true or false", "SingleSort") is True
         v_type = (EnumValueType.auto_ if src.get("vType") is None
                   else QueryFormatError.parse_enum(EnumValueType, src["vType"], "vType"))
         return cls(field=field, reversed_=is_reversed, v_type=v_type,
-                   naive_utc_offset_minutes=src.get("naiveUtcOffsetMinutes"))
+                   naive_utc_offset_minutes=QueryFormatError.value(src, "naiveUtcOffsetMinutes", "an integer", "SingleSort"))
 
     @override
     def to_dict(self) -> Dict[str, Any]:

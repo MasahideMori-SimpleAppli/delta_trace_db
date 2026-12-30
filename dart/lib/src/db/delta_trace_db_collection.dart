@@ -875,6 +875,9 @@ class Collection extends CloneableFile {
   ///
   /// * [q] : The query.
   QueryResult<T> renameField<T>(Query q) {
+    if (q.renameBefore == null || q.renameAfter == null) {
+      throw ArgumentError("renameBefore and renameAfter are required.");
+    }
     int updateCount = 0;
     List<Map<String, dynamic>> r = [];
     for (Map<String, dynamic> item in _data) {

@@ -23,12 +23,30 @@ class Permission extends CloneableFile {
   ///
   /// (ja) 辞書からこのクラスを復元します。
   factory Permission.fromDict(Map<String, dynamic> src) {
-    List<EnumQueryType> allows = [];
-    List<String> mAllows = (src["allows"] as List).cast<String>();
-    for (String i in mAllows) {
-      allows.add(EnumQueryType.values.byName(i));
-    }
-    return Permission(allows, denyRegex: src["denyRegex"] ?? false);
+    final List<EnumQueryType> allows = [
+      for (final String e in QueryFormatError.list<String>(
+        src,
+        "allows",
+        "Permission",
+        "a list of strings",
+      ))
+        QueryFormatError.parseEnum(
+          EnumQueryType.values,
+          e,
+          "Permission.allows",
+        ),
+    ];
+    return Permission(
+      allows,
+      denyRegex:
+          QueryFormatError.value<bool?>(
+            src,
+            "denyRegex",
+            "Permission",
+            "true or false",
+          ) ??
+          false,
+    );
   }
 
   @override

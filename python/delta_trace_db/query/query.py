@@ -13,17 +13,24 @@ from delta_trace_db.query.aggregate.aggregation import Aggregation
 from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
 from delta_trace_db.query.aggregate.aggregate_group_key import AggregateGroupKey
 
-# JSONのクエリの、項目の種類。違う場合に実行が失敗するもの（limit など）は、UtilQuery.wrong_kind で調べる。
-_KINDS = (
-    ("target", "a string"), ("addData", "a list of maps"), ("overrideData", "a map"),
-    ("template", "a map"), ("queryNode", "a map"), ("sortObj", "a map"),
-    ("renameBefore", "a string"), ("renameAfter", "a string"), ("mergeQueryParams", "a map"),
-    ("aggregations", "a list of maps"), ("joins", "a list of maps"), ("groupBy", "a list of maps"),
-    ("skipDuplicateKeys", "a list of strings"), ("resultFields", "a list of strings"),
-    ("maxResultBytes", "an integer"), ("updates", "a list of maps"),
-    ("matchKeys", "a list of strings"), ("text", "a string"), ("textFields", "a list of strings"),
-    ("cause", "a map"),
-)
+# JSONのクエリの、項目の種類。None は省略と同じ。
+_KINDS = {
+    "target": "a string", "mergeQueryParams": "a map", "queryNode": "a map", "sortObj": "a map", "cause": "a map",
+    "addData": "a list of maps", "csvText": "a string", "overrideData": "a map", "template": "a map",
+    "offset": "an integer", "startAfter": "a map", "endBefore": "a map", "renameBefore": "a string",
+    "renameAfter": "a string", "limit": "an integer", "returnData": "true or false",
+    "mustAffectAtLeastOne": "true or false", "serialKey": "a string", "resetSerial": "true or false",
+    "aggregations": "a list of maps", "joins": "a list of maps", "groupBy": "a list of maps", "copyTo": "a string",
+    "maskFields": "a list of strings", "addMissingFields": "true or false", "skipDuplicateKeys": "a list of strings",
+    "resultFields": "a list of strings", "maxResultBytes": "an integer", "updates": "a list of maps",
+    "matchKeys": "a list of strings", "text": "a string", "textFields": "a list of strings",
+}
+# 要素の種類は、その項目を使うクエリでだけ調べる。他のクエリでは無視される。
+_ITEM_CHECKS = {
+    "addData": (EnumQueryType.add, EnumQueryType.clearAdd, EnumQueryType.upsert),
+    "maskFields": (EnumQueryType.mask,),
+    "skipDuplicateKeys": (EnumQueryType.add, EnumQueryType.addCsv),
+}
 
 
 class Query(CloneableFile):
@@ -292,11 +299,15 @@ class Query(CloneableFile):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Query":
-        target = QueryFormatError.require(src, "target", "Query")
         type_ = QueryFormatError.parse_enum(EnumQueryType, QueryFormatError.require(src, "type", "Query"), "Query.type")
-        for key, kind in _KINDS:
-            if src.get(key):  # 空の値は、省略と同じように扱われる。
-                QueryFormatError.check_kind(src[key], kind, f"Query.{key}")
+        target = QueryFormatError.require(src, "target", "Query")
+        for key, kind in _KINDS.items():
+            value = src.get(key)
+            if value is not None or key == "target":
+                if isinstance(value, list) and type_ not in _ITEM_CHECKS.get(key, (type_,)):
+                    src = {**src, key: None}
+                else:
+                    QueryFormatError.check_kind(value, kind, f"Query.{key}")
         mqp = None
         if "mergeQueryParams" in src and src["mergeQueryParams"] is not None:
             mqp = MergeQueryParams.from_dict(src["mergeQueryParams"])
@@ -307,10 +318,10 @@ class Query(CloneableFile):
             override_data=UtilNonFinite.decode_map(src.get("overrideData")),
             template=UtilNonFinite.decode_map(src.get("template")),
             query_node=QueryNode.from_dict(src["queryNode"])
-            if src.get("queryNode")
+            if src.get("queryNode") is not None
             else None,
             sort_obj=AbstractSort.from_dict(src["sortObj"])
-            if src.get("sortObj")
+            if src.get("sortObj") is not None
             else None,
             offset=src.get("offset"),
             start_after=UtilNonFinite.decode_map(src.get("startAfter")),
@@ -318,10 +329,10 @@ class Query(CloneableFile):
             rename_before=src.get("renameBefore"),
             rename_after=src.get("renameAfter"),
             limit=src.get("limit"),
-            return_data=src.get("returnData", False),
-            must_affect_at_least_one=src.get("mustAffectAtLeastOne", True),
+            return_data=src.get("returnData") is True,
+            must_affect_at_least_one=src.get("mustAffectAtLeastOne") is not False,
             serial_key=src.get("serialKey", None),
-            reset_serial=src.get("resetSerial", False),
+            reset_serial=src.get("resetSerial") is True,
             merge_query_params=mqp,
             aggregations=[Aggregation.from_dict(e) for e in src["aggregations"]]
             if src.get("aggregations") is not None

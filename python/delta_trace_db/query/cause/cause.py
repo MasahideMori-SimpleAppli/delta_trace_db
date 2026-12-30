@@ -4,6 +4,7 @@ from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.cause.actor import Actor
 from delta_trace_db.query.cause.temporal_trace.temporal_trace import TemporalTrace
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class Cause(CloneableFile):
@@ -68,15 +69,16 @@ class Cause(CloneableFile):
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Cause":
         return cls(
-            serial=src.get("serial"),
-            chain_parent_serial=src.get("chainParentSerial"),
-            who=Actor.from_dict(src["who"]),
-            when=TemporalTrace.from_dict(src["when"]),
-            what=src["what"],
-            why=src["why"],
-            from_=src["from"],
-            context=UtilNonFinite.decode_map(src.get("context")),
-            confidence_score=float(UtilNonFinite.decode(src.get("confidenceScore", 1.0))),
+            serial=QueryFormatError.value(src, "serial", "a string", "Cause"),
+            chain_parent_serial=QueryFormatError.value(src, "chainParentSerial", "a string", "Cause"),
+            who=Actor.from_dict(QueryFormatError.value(src, "who", "a map", "Cause", True)),
+            when=TemporalTrace.from_dict(QueryFormatError.value(src, "when", "a map", "Cause", True)),
+            what=QueryFormatError.value(src, "what", "a string", "Cause", True),
+            why=QueryFormatError.value(src, "why", "a string", "Cause", True),
+            from_=QueryFormatError.value(src, "from", "a string", "Cause", True),
+            context=UtilNonFinite.decode_map(QueryFormatError.value(src, "context", "a map", "Cause")),
+            confidence_score=float(QueryFormatError.value({"confidenceScore": UtilNonFinite.decode(src.get("confidenceScore"))},
+                                                          "confidenceScore", "a number", "Cause", True)),
         )
 
     @override

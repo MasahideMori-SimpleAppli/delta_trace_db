@@ -32,7 +32,14 @@ abstract class AbstractSort {
       case MultiSort.className:
         return MultiSort.fromDict(src);
       default:
-        throw Exception('Unknown sort class');
+        const List<String> names = [SingleSort.className, MultiSort.className];
+        final dynamic name = src['className'];
+        throw QueryFormatError(
+          'sortObj.className',
+          name is String ? name : null,
+          names,
+          'sortObj.className: must be "${names[0]}" or "${names[1]}".',
+        );
     }
   }
 }

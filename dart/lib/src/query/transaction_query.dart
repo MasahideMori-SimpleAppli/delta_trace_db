@@ -22,11 +22,14 @@ class TransactionQuery extends CloneableFile {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory TransactionQuery.fromDict(Map<String, dynamic> src) {
-    List<Query> q = [];
-    for (Map<String, dynamic> i in src["queries"]) {
-      q.add(Query.fromDict(i));
-    }
-    return TransactionQuery(queries: q);
+    return TransactionQuery(
+      queries: QueryFormatError.list<Map<String, dynamic>>(
+        src,
+        "queries",
+        "TransactionQuery",
+        "a list of maps",
+      ).map(Query.fromDict).toList(),
+    );
   }
 
   @override

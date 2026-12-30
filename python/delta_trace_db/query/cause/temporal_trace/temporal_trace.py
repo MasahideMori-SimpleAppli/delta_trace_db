@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any, override
 from file_state_manager.cloneable_file import CloneableFile
 from delta_trace_db.query.cause.temporal_trace.timestamp_node import TimestampNode
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class TemporalTrace(CloneableFile):
@@ -52,7 +53,7 @@ class TemporalTrace(CloneableFile):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "TemporalTrace":
-        nodes_list = src.get("nodes", [])
+        nodes_list = QueryFormatError.value(src, "nodes", "a list of maps", "TemporalTrace", True)
         nodes = [TimestampNode.from_dict(n) for n in nodes_list]
         return cls(nodes=nodes)
 

@@ -171,27 +171,41 @@ class Actor extends CloneableFile {
   ///
   /// (ja) 辞書からこのクラスを復元します。
   factory Actor.fromDict(Map<String, dynamic> src) {
-    final Map<String, Map<String, dynamic>>? mCollectionPermissions =
-        (src["collectionPermissions"] as Map<String, dynamic>?)
-            ?.map<String, Map<String, dynamic>>(
-              (k, v) => MapEntry(k, v as Map<String, dynamic>),
-            );
-    Map<String, Permission>? collectionPermissions;
-    if (mCollectionPermissions != null) {
-      collectionPermissions = {};
-      for (String i in mCollectionPermissions.keys) {
-        collectionPermissions[i] = Permission.fromDict(
-          mCollectionPermissions[i]!,
+    final Map<String, dynamic>? permissions =
+        QueryFormatError.value<Map<String, dynamic>?>(
+          src,
+          "collectionPermissions",
+          "Actor",
+          "a map",
         );
-      }
-    }
     return Actor(
-      EnumActorType.values.byName(src["type"]),
-      src["id"],
-      collectionPermissions: collectionPermissions,
-      context: src["context"] != null
-          ? UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>
-          : null,
+      QueryFormatError.parseEnum(
+        EnumActorType.values,
+        QueryFormatError.require(src, "type", "Actor"),
+        "Actor.type",
+      ),
+      QueryFormatError.value<String>(src, "id", "Actor", "a string"),
+      collectionPermissions: permissions == null
+          ? null
+          : {
+              for (final String k in permissions.keys)
+                k: Permission.fromDict(
+                  QueryFormatError.value(
+                    permissions,
+                    k,
+                    "Actor.collectionPermissions",
+                    "a map",
+                  ),
+                ),
+            },
+      context: UtilNonFinite.decodeMap(
+        QueryFormatError.value<Map<String, dynamic>?>(
+          src,
+          "context",
+          "Actor",
+          "a map",
+        ),
+      ),
       name: _parseString(src, 'name'),
       email: _parseString(src, 'email'),
       createdAt: _parseDateTime(src, 'createdAt'),
@@ -199,7 +213,14 @@ class Actor extends CloneableFile {
       lastAccess: _parseDateTime(src, 'lastAccess'),
       lastAccessDay: _parseDateTime(src, 'lastAccessDay'),
       operationInDay: _parseInt(src, 'operationInDay'),
-      deviceIds: (src['deviceIds'] as List<dynamic>?)?.cast<String>(),
+      deviceIds: src["deviceIds"] == null
+          ? null
+          : QueryFormatError.list<String>(
+              src,
+              "deviceIds",
+              "Actor",
+              "a list of strings",
+            ),
     );
   }
 

@@ -22,7 +22,7 @@ class AndNode(QueryNode):
     @classmethod
     def from_dict(cls, src: Dict[str, Any]):
         from delta_trace_db.query.nodes.query_node import QueryNode
-        return cls([QueryNode.from_dict(dict(e)) for e in QueryFormatError.require(src, 'conditions', 'QueryNode')])
+        return cls([QueryNode.from_dict(dict(e)) for e in QueryFormatError.value(src, 'conditions', "a list of maps", 'QueryNode', True)])
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -54,7 +54,7 @@ class OrNode(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         from delta_trace_db.query.nodes.query_node import QueryNode
-        return cls([QueryNode.from_dict(dict(e)) for e in QueryFormatError.require(src, 'conditions', 'QueryNode')])
+        return cls([QueryNode.from_dict(dict(e)) for e in QueryFormatError.value(src, 'conditions', "a list of maps", 'QueryNode', True)])
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -86,7 +86,7 @@ class NotNode(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         from delta_trace_db.query.nodes.query_node import QueryNode
-        return cls(QueryNode.from_dict(dict(QueryFormatError.require(src, 'condition', 'QueryNode(not_)'))))
+        return cls(QueryNode.from_dict(dict(QueryFormatError.value(src, 'condition', "a map", 'QueryNode(not_)', True))))
 
     @override
     def evaluate(self, data: dict) -> bool:

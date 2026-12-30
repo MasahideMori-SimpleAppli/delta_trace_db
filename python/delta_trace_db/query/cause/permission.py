@@ -5,6 +5,7 @@ from file_state_manager.cloneable_file import CloneableFile
 from file_state_manager.util_object_hash import UtilObjectHash
 
 from delta_trace_db.query.enum_query_type import EnumQueryType
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class Permission(CloneableFile):
@@ -40,14 +41,9 @@ class Permission(CloneableFile):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Permission":
-        allows: List[EnumQueryType] = []
-        m_allows: List[str] = src.get("allows", [])
-        for i in m_allows:
-            enum_val = EnumQueryType[i]
-            if enum_val is None:
-                raise ValueError("Invalid EnumQueryType")
-            allows.append(enum_val)
-        return cls(allows, deny_regex=src.get("denyRegex", False))
+        allows = [QueryFormatError.parse_enum(EnumQueryType, e, "Permission.allows")
+                  for e in QueryFormatError.value(src, "allows", "a list of strings", "Permission", True)]
+        return cls(allows, deny_regex=QueryFormatError.value(src, "denyRegex", "true or false", "Permission") is True)
 
     @override
     def clone(self) -> "Permission":

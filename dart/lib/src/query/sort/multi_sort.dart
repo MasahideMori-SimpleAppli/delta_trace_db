@@ -20,9 +20,12 @@ class MultiSort implements AbstractSort {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   static MultiSort fromDict(Map<String, dynamic> src) {
-    final orders = (src['sortOrders'] as List)
-        .map((e) => SingleSort.fromDict(e as Map<String, dynamic>))
-        .toList();
+    final orders = QueryFormatError.list<Map<String, dynamic>>(
+      src,
+      "sortOrders",
+      "MultiSort",
+      "a list of maps",
+    ).map(SingleSort.fromDict).toList();
     return MultiSort(orders);
   }
 

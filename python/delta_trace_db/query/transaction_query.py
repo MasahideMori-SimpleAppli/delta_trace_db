@@ -4,6 +4,7 @@ from typing import List, Dict, Any, override
 from file_state_manager.cloneable_file import CloneableFile
 
 from delta_trace_db.query.query import Query
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class TransactionQuery(CloneableFile):
@@ -29,7 +30,7 @@ class TransactionQuery(CloneableFile):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "TransactionQuery":
-        q = [Query.from_dict(i) for i in src["queries"]]
+        q = [Query.from_dict(i) for i in QueryFormatError.value(src, "queries", "a list of maps", "TransactionQuery", True)]
         return cls(queries=q)
 
     @override

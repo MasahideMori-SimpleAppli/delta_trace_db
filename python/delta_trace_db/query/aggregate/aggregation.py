@@ -101,12 +101,12 @@ class Aggregation(CloneableFile):
         return cls(
             type_=QueryFormatError.parse_enum(EnumAggregateType, QueryFormatError.require(src, "type", "Aggregation"),
                                               "Aggregation.type"),
-            field=src.get("field"),
-            fields=list(src["fields"]) if src.get("fields") is not None else None,
+            field=QueryFormatError.value(src, "field", "a string", "Aggregation"),
+            fields=QueryFormatError.value(src, "fields", "a list of strings", "Aggregation"),
             v_type=EnumValueType.floatStrict_ if src.get("vType") is None
             else QueryFormatError.parse_enum(EnumValueType, src["vType"], "vType"),
-            alias=src.get("alias"),
-            scale=src.get("scale"),
+            alias=QueryFormatError.value(src, "alias", "a string", "Aggregation"),
+            scale=QueryFormatError.value(src, "scale", "an integer", "Aggregation"),
             rounding=QueryFormatError.parse_enum(EnumRoundingMode, src["rounding"], "Aggregation.rounding") if src.get("rounding") is not None else None,
         )
 

@@ -2,6 +2,18 @@
 
 * The repository was merged into that of the Dart version. This package is now in `python/` of
   https://github.com/MasahideMori-SimpleAppli/delta_trace_db .
+* Fixed a bug where a `delete` or `update` query in JSON changed all items if `conditions` of `and_` was `{}` or `""`.
+  It now raises `QueryFormatError`.
+* **Breaking change**: Values of a wrong kind in a query in JSON are now refused with `QueryFormatError`, the same as in the Dart version.
+  - `returnData`, `mustAffectAtLeastOne`, `resetSerial` and `addMissingFields` must be `true` or `false`. Previously, `"false"` was
+    treated as true.
+  - Empty values of a wrong kind (e.g. `"queryNode": ""`), and wrong values in parameters that the query type does not use, are also refused.
+  - A wrong `limit`, `offset`, `startAfter`, `endBefore`, `csvText`, `serialKey`, `maskFields` or `copyTo` now raises the exception
+    instead of returning a failed result.
+  - The same applies to `from_dict` of `Cause`, `Actor`, `Permission`, `TemporalTrace` and `TimestampNode`. For example, `id` of `Actor` must be a string,
+    and `confidenceScore` of `Cause` is required.
+  - Queries made with the query builders are not affected.
+* A `conformToTemplate` query without `template` now always fails, even if the collection has no items.
 * Updated the Agent Skill on the order of strings, because the Dart version now uses the same order as this package.
 
 ## 0.11.4 (2026-12-30)

@@ -90,12 +90,23 @@ def test_patch_in_a_transaction_and_in_a_dry_run():
 
 
 def test_wrong_kinds_are_explained():
-    """例外にすると既存のコードが止まるため、今までどおり失敗の結果を返す。"""
-    db = make({})
-    e = lambda **k: db.execute_query_object({"className": "Query", "target": "c", **k}).error_message
-    assert e(type="getAll", limit="5") == "Query.limit: must be an integer."
-    assert e(type="mask", maskFields="id", maskValue=0) == "Query.maskFields: must be a list of strings."
-    assert e(type="count", limit="5") is None  # 使わない項目は調べない
+    """Dart版と同じく、使わない項目でも例外にする。"""
+    db = make({}, {})
+    before = db.to_dict()
+    for src, why in (
+            ({"type": "getAll", "limit": "5"}, "Query.limit: must be an integer."),
+            ({"type": "getAll", "limit": True}, "Query.limit: must be an integer."),
+            ({"type": "count", "limit": "5"}, "Query.limit: must be an integer."),
+            ({"type": "mask", "maskFields": "id"}, "Query.maskFields: must be a list of strings."),
+            ({"type": "clear", "resetSerial": "false"}, "Query.resetSerial: must be true or false."),
+            ({"type": "delete", "queryNode": {}}, 'QueryNode: "type" is required.'),
+            # 以前は、条件なしとして全件を削除していた。
+            ({"type": "delete", "queryNode": {"type": "and_", "conditions": {}}},
+             "QueryNode.conditions: must be a list of maps.")):
+        with pytest.raises(QueryFormatError) as e:
+            db.execute_query_object({"className": "Query", "target": "c", **src})
+        assert str(e.value) == why
+    assert db.to_dict() == before
 
 
 def test_missing_parts_are_explained():
@@ -114,7 +125,7 @@ def test_missing_parts_are_explained():
     ({"type": "searchText", "text": 1}, "Query.text: must be a string."),
     ({"type": "add", "addData": {"a": 1}}, "Query.addData: must be a list of maps."),
     ({"type": "getAll", "sortObj": "a"}, "Query.sortObj: must be a map."),
-    ({"type": "getAll", "sortObj": {"field": "a"}}, "Unknown sort class"),
+    ({"type": "getAll", "sortObj": {"field": "a"}}, "sortObj.className: must be"),
 ])
 def test_convert_from_json_keeps_the_reason(src, why):
     with pytest.raises(ValueError) as e:

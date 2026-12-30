@@ -56,6 +56,15 @@ def _require(src: dict, key: str) -> Any:
     return QueryFormatError.require(src, key, f"QueryNode({src.get('type')})")
 
 
+def _value(src: dict, key: str, kind: str = "a string", required: bool = True) -> Any:
+    """種類が違う場合は例外になる。"""
+    return QueryFormatError.value(src, key, kind, f"QueryNode({src.get('type')})", required)
+
+
+def _offset(src: dict) -> Optional[int]:
+    return _value(src, 'naiveUtcOffsetMinutes', "an integer", False)
+
+
 def _v_type(src: dict) -> EnumValueType:
     """vType は省略できる（auto_ になる）。"""
     name = src.get("vType")
@@ -106,9 +115,9 @@ class FieldEquals(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = _v_type(src)
-        field = _require(src, 'field')
+        field = _value(src, 'field')
         val = _from_serializable(_require(src, 'value'), t)
-        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=_offset(src))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -196,9 +205,9 @@ class FieldNotEquals(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = _v_type(src)
-        field = _require(src, 'field')
+        field = _value(src, 'field')
         val = _from_serializable(_require(src, 'value'), t)
-        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=_offset(src))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -289,9 +298,9 @@ class FieldGreaterThan(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = _v_type(src)
-        field = _require(src, 'field')
+        field = _value(src, 'field')
         val = _from_serializable(_require(src, 'value'), t)
-        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=_offset(src))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -383,9 +392,9 @@ class FieldLessThan(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = _v_type(src)
-        field = _require(src, 'field')
+        field = _value(src, 'field')
         val = _from_serializable(_require(src, 'value'), t)
-        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=_offset(src))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -477,9 +486,9 @@ class FieldGreaterThanOrEqual(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = _v_type(src)
-        field = _require(src, 'field')
+        field = _value(src, 'field')
         val = _from_serializable(_require(src, 'value'), t)
-        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=_offset(src))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -572,9 +581,9 @@ class FieldLessThanOrEqual(QueryNode):
     @classmethod
     def from_dict(cls, src: dict):
         t = _v_type(src)
-        field = _require(src, 'field')
+        field = _value(src, 'field')
         val = _from_serializable(_require(src, 'value'), t)
-        return cls(field, val, v_type=t, naive_utc_offset_minutes=src.get('naiveUtcOffsetMinutes'))
+        return cls(field, val, v_type=t, naive_utc_offset_minutes=_offset(src))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -642,7 +651,7 @@ class FieldMatchesRegex(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(_require(src, 'field'), _require(src, 'pattern'))
+        return cls(_value(src, 'field'), _value(src, 'pattern'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -680,7 +689,7 @@ class FieldContains(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(_require(src, 'field'), UtilNonFinite.decode(_require(src, 'value')))
+        return cls(_value(src, 'field'), UtilNonFinite.decode(_require(src, 'value')))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -720,7 +729,7 @@ class FieldIn(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(_require(src, 'field'), list(UtilNonFinite.decode(_require(src, 'values'))))
+        return cls(_value(src, 'field'), list(UtilNonFinite.decode(_value(src, 'values', "a list"))))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -755,7 +764,7 @@ class FieldNotIn(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(_require(src, 'field'), list(UtilNonFinite.decode(_require(src, 'values'))))
+        return cls(_value(src, 'field'), list(UtilNonFinite.decode(_value(src, 'values', "a list"))))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -790,7 +799,7 @@ class FieldStartsWith(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(_require(src, 'field'), _require(src, 'value'))
+        return cls(_value(src, 'field'), _value(src, 'value'))
 
     @override
     def evaluate(self, data: dict) -> bool:
@@ -826,7 +835,7 @@ class FieldEndsWith(QueryNode):
 
     @classmethod
     def from_dict(cls, src: dict):
-        return cls(_require(src, 'field'), _require(src, 'value'))
+        return cls(_value(src, 'field'), _value(src, 'value'))
 
     @override
     def evaluate(self, data: dict) -> bool:

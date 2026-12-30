@@ -6,9 +6,12 @@ from delta_trace_db.query.util_name import UtilName
 
 _E = TypeVar("_E", bound=Enum)
 _KINDS: Dict[str, Callable[[Any], bool]] = {
-    "an integer": lambda v: isinstance(v, int),
+    "an integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "true or false": lambda v: isinstance(v, bool),
+    "a number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
     "a string": lambda v: isinstance(v, str),
     "a map": lambda v: isinstance(v, dict),
+    "a list": lambda v: isinstance(v, list),
     "a list of maps": lambda v: isinstance(v, list) and all(isinstance(i, dict) for i in v),
     "a list of strings": lambda v: isinstance(v, list) and all(isinstance(i, str) for i in v),
 }
@@ -84,3 +87,17 @@ class QueryFormatError(ValueError, KeyError):
         """
         if not _KINDS[kind](value):
             raise QueryFormatError(where, None, [], f"{where}: must be {kind}.")
+
+    @staticmethod
+    def value(src: Dict[str, Any], key: str, kind: str, where: str, required: bool = False) -> Any:
+        """
+        (en) Returns the value of the key, and raises an exception if it is not of the kind.
+        If it is not required, None is returned for a missing key or None.
+
+        (ja) キーの値を返します。種類が違う場合は例外にします。
+        必須でない場合は、キーが無いときと None のときに None を返します。
+        """
+        value = QueryFormatError.require(src, key, where) if required else src.get(key)
+        if value is not None or required:
+            QueryFormatError.check_kind(value, kind, f"{where}.{key}")
+        return value

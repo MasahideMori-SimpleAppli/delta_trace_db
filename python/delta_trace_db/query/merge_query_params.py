@@ -2,6 +2,7 @@ from file_state_manager.cloneable_file import CloneableFile
 from typing import Optional, override
 
 from delta_trace_db.db.util_non_finite import UtilNonFinite
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class MergeQueryParams(CloneableFile):
@@ -76,14 +77,14 @@ class MergeQueryParams(CloneableFile):
             A dictionary made with `to_dict` of this class.
         """
         return cls(
-            base=src.get("base"),
-            source=src.get("source"),
-            relation_key=src.get("relationKey"),
-            source_keys=src.get("sourceKeys"),
-            output=src.get("output"),
-            dsl_tmp=UtilNonFinite.decode_map(src.get("dslTmp")),
-            serial_base=src.get("serialBase"),
-            serial_key=src.get("serialKey"),
+            base=QueryFormatError.value(src, "base", "a string", "MergeQueryParams", True),
+            source=QueryFormatError.value(src, "source", "a list of strings", "MergeQueryParams", True),
+            relation_key=QueryFormatError.value(src, "relationKey", "a string", "MergeQueryParams", True),
+            source_keys=QueryFormatError.value(src, "sourceKeys", "a list of strings", "MergeQueryParams", True),
+            output=QueryFormatError.value(src, "output", "a string", "MergeQueryParams", True),
+            dsl_tmp=UtilNonFinite.decode_map(QueryFormatError.value(src, "dslTmp", "a map", "MergeQueryParams", True)),
+            serial_base=QueryFormatError.value(src, "serialBase", "a string", "MergeQueryParams"),
+            serial_key=QueryFormatError.value(src, "serialKey", "a string", "MergeQueryParams"),
         )
 
     @override

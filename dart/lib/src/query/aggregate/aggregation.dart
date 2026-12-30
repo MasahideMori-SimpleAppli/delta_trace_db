@@ -81,9 +81,19 @@ class Aggregation extends CloneableFile {
         QueryFormatError.require(src, "type", "Aggregation"),
         "Aggregation.type",
       ),
-      field: src["field"],
+      field: QueryFormatError.value<String?>(
+        src,
+        "field",
+        "Aggregation",
+        "a string",
+      ),
       fields: src["fields"] != null
-          ? (src["fields"] as List).cast<String>()
+          ? QueryFormatError.list<String>(
+              src,
+              "fields",
+              "Aggregation",
+              "a list of strings",
+            )
           : null,
       vType: src["vType"] == null
           ? EnumValueType.floatStrict_
@@ -92,8 +102,18 @@ class Aggregation extends CloneableFile {
               src["vType"],
               "vType",
             ),
-      alias: src["alias"],
-      scale: src["scale"],
+      alias: QueryFormatError.value<String?>(
+        src,
+        "alias",
+        "Aggregation",
+        "a string",
+      ),
+      scale: QueryFormatError.value<int?>(
+        src,
+        "scale",
+        "Aggregation",
+        "an integer",
+      ),
       rounding: src["rounding"] != null
           ? QueryFormatError.parseEnum(
               EnumRoundingMode.values,

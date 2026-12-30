@@ -331,8 +331,7 @@ class Query extends CloneableFile {
 
   /// JSONの値を取り出す。種類が違う場合は、理由の分かる例外にする。
   static T? _value<T>(Map<String, dynamic> src, String key, String kind) {
-    final dynamic v = src[key];
-    return v is T? ? v : throw _wrongKind(key, kind);
+    return QueryFormatError.value<T?>(src, key, "Query", kind);
   }
 
   static bool? _bool(Map<String, dynamic> src, String key) =>

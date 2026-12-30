@@ -1,3 +1,4 @@
+import 'package:delta_trace_db/src/query/query_format_error.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 
 import 'package:delta_trace_db/src/db/util_non_finite.dart';
@@ -41,9 +42,30 @@ class TimestampNode extends CloneableFile {
   /// * [src] : A dictionary made with toDict of this class.
   factory TimestampNode.fromDict(Map<String, dynamic> src) {
     return TimestampNode(
-      timestamp: DateTime.parse(src["timestamp"]),
-      location: src["location"],
-      context: UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>,
+      timestamp: DateTime.parse(
+        QueryFormatError.value<String>(
+          src,
+          "timestamp",
+          "TimestampNode",
+          "a string",
+        ),
+      ),
+      location: QueryFormatError.value<String>(
+        src,
+        "location",
+        "TimestampNode",
+        "a string",
+      ),
+      context:
+          UtilNonFinite.decodeMap(
+                QueryFormatError.value<Map<String, dynamic>>(
+                  src,
+                  "context",
+                  "TimestampNode",
+                  "a map",
+                ),
+              )
+              as Map<String, dynamic>,
     );
   }
 

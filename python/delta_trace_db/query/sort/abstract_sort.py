@@ -2,6 +2,9 @@
 from abc import ABC, abstractmethod
 from typing import Any, Callable, Dict
 
+from delta_trace_db.query.query_format_error import QueryFormatError
+from delta_trace_db.query.util_name import UtilName
+
 
 class AbstractSort(ABC):
     """Base class for sort objects.
@@ -59,4 +62,6 @@ class AbstractSort(ABC):
         elif class_name == MultiSort.class_name:
             return MultiSort.from_dict(src)
         else:
-            raise ValueError("Unknown sort class")
+            names = [SingleSort.class_name, MultiSort.class_name]
+            raise QueryFormatError("sortObj.className", class_name if isinstance(class_name, str) else None, names,
+                                   f"sortObj.className: must be {UtilName.quote(names[:1])} or {UtilName.quote(names[1:])}.")

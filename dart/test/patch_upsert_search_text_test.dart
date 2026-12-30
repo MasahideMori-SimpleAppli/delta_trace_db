@@ -413,10 +413,17 @@ void main() {
       ({"type": "getAll", "sortObj": "a"}, "Query.sortObj: must be a map."),
       (
         {
+          "type": "delete",
+          "queryNode": {"type": "and_", "conditions": {}},
+        },
+        "QueryNode.conditions: must be a list of maps.",
+      ),
+      (
+        {
           "type": "getAll",
           "sortObj": {"field": "a"},
         },
-        "Unknown sort class",
+        "sortObj.className: must be",
       ),
     ]) {
       expect(

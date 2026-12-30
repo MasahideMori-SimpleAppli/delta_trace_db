@@ -1,3 +1,4 @@
+import 'package:delta_trace_db/src/query/query_format_error.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 
 /// (en) A definition of a join in an aggregate query.
@@ -54,10 +55,30 @@ class AggregateJoin extends CloneableFile {
   /// * [src] : A dictionary made with toDict of this class.
   factory AggregateJoin.fromDict(Map<String, dynamic> src) {
     return AggregateJoin(
-      collection: src["collection"],
-      localKey: src["localKey"],
-      foreignKey: src["foreignKey"],
-      alias: src["alias"],
+      collection: QueryFormatError.value<String>(
+        src,
+        "collection",
+        "AggregateJoin",
+        "a string",
+      ),
+      localKey: QueryFormatError.value<String>(
+        src,
+        "localKey",
+        "AggregateJoin",
+        "a string",
+      ),
+      foreignKey: QueryFormatError.value<String>(
+        src,
+        "foreignKey",
+        "AggregateJoin",
+        "a string",
+      ),
+      alias: QueryFormatError.value<String>(
+        src,
+        "alias",
+        "AggregateJoin",
+        "a string",
+      ),
     );
   }
 

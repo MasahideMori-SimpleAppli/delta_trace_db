@@ -40,13 +40,14 @@ class TemporalTrace extends CloneableFile {
   ///
   /// * [src] : A dictionary made with toDict of this class.
   factory TemporalTrace.fromDict(Map<String, dynamic> src) {
-    final List<TimestampNode> mNodes = [];
-    List<Map<String, dynamic>> nodesMap = (src["nodes"] as List)
-        .cast<Map<String, dynamic>>();
-    for (Map<String, dynamic> node in nodesMap) {
-      mNodes.add(TimestampNode.fromDict(node));
-    }
-    return TemporalTrace(nodes: mNodes);
+    return TemporalTrace(
+      nodes: QueryFormatError.list<Map<String, dynamic>>(
+        src,
+        "nodes",
+        "TemporalTrace",
+        "a list of maps",
+      ).map(TimestampNode.fromDict).toList(),
+    );
   }
 
   @override

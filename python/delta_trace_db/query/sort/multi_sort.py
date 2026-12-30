@@ -2,6 +2,7 @@
 from typing import Any, Callable, Dict, List, override
 from delta_trace_db.query.sort.abstract_sort import AbstractSort
 from delta_trace_db.query.sort.single_sort import SingleSort
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class MultiSort(AbstractSort):
@@ -25,7 +26,7 @@ class MultiSort(AbstractSort):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "MultiSort":
-        orders = [SingleSort.from_dict(e) for e in src.get("sortOrders", [])]
+        orders = [SingleSort.from_dict(e) for e in QueryFormatError.value(src, "sortOrders", "a list of maps", "MultiSort", True)]
         return cls(orders)
 
     @override

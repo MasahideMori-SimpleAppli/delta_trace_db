@@ -80,12 +80,12 @@ class AggregateGroupKey(CloneableFile):
             A dictionary made with to_dict of this class.
         """
         return cls(
-            field=QueryFormatError.require(src, "field", "AggregateGroupKey"),
+            field=QueryFormatError.value(src, "field", "a string", "AggregateGroupKey", True),
             unit=QueryFormatError.parse_enum(EnumAggregateGroupUnit, src["unit"], "AggregateGroupKey.unit") if src.get("unit") is not None else None,
-            utc_offset_minutes=src.get("utcOffsetMinutes"),
-            week_start=src.get("weekStart"),
-            start_month=src.get("startMonth"),
-            alias=src.get("alias"),
+            utc_offset_minutes=QueryFormatError.value(src, "utcOffsetMinutes", "an integer", "AggregateGroupKey"),
+            week_start=QueryFormatError.value(src, "weekStart", "an integer", "AggregateGroupKey"),
+            start_month=QueryFormatError.value(src, "startMonth", "an integer", "AggregateGroupKey"),
+            alias=QueryFormatError.value(src, "alias", "a string", "AggregateGroupKey"),
         )
 
     @override

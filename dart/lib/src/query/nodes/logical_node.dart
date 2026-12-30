@@ -17,9 +17,12 @@ class AndNode extends QueryNode {
   /// * [src] : A dictionary made with toDict of this class.
   factory AndNode.fromDict(Map<String, dynamic> src) {
     return AndNode(
-      (QueryFormatError.require(src, 'conditions', 'QueryNode') as List)
-          .map((e) => QueryNode.fromDict(Map<String, dynamic>.from(e)))
-          .toList(),
+      QueryFormatError.list<Map<dynamic, dynamic>>(
+        src,
+        'conditions',
+        'QueryNode',
+        'a list of maps',
+      ).map((e) => QueryNode.fromDict(Map<String, dynamic>.from(e))).toList(),
     );
   }
 
@@ -52,9 +55,12 @@ class OrNode extends QueryNode {
   /// * [src] : A dictionary made with toDict of this class.
   factory OrNode.fromDict(Map<String, dynamic> src) {
     return OrNode(
-      (QueryFormatError.require(src, 'conditions', 'QueryNode') as List)
-          .map((e) => QueryNode.fromDict(Map<String, dynamic>.from(e)))
-          .toList(),
+      QueryFormatError.list<Map<dynamic, dynamic>>(
+        src,
+        'conditions',
+        'QueryNode',
+        'a list of maps',
+      ).map((e) => QueryNode.fromDict(Map<String, dynamic>.from(e))).toList(),
     );
   }
 
@@ -89,7 +95,12 @@ class NotNode extends QueryNode {
     return NotNode(
       QueryNode.fromDict(
         Map<String, dynamic>.from(
-          QueryFormatError.require(src, 'condition', 'QueryNode(not_)'),
+          QueryFormatError.value<Map<dynamic, dynamic>>(
+            src,
+            'condition',
+            'QueryNode(not_)',
+            'a map',
+          ),
         ),
       ),
     );

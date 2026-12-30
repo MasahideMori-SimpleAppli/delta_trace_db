@@ -69,6 +69,53 @@ class QueryFormatError extends ArgumentError {
     );
   }
 
+  /// (en) Returns the value of the key, and throws an exception if it is not
+  /// of the type. If [T] is nullable, the key can be omitted.
+  ///
+  /// (ja) キーの値を返します。型が違う場合は例外にします。
+  /// [T] が null を許す場合は、キーを省略できます。
+  ///
+  /// * [src] : The map.
+  /// * [key] : The key.
+  /// * [where] : The place in the query.
+  /// * [kind] : The kind of the value, for the message (e.g. an integer).
+  static T value<T>(
+    Map<String, dynamic> src,
+    String key,
+    String where,
+    String kind,
+  ) {
+    final dynamic v = null is T ? src[key] : require(src, key, where);
+    if (v is T) return v;
+    throw QueryFormatError(
+      "$where.$key",
+      null,
+      [],
+      "$where.$key: must be $kind.",
+    );
+  }
+
+  /// (en) Returns the list of the key, and throws an exception if it is not
+  /// a list, or if any of its items is not of the type.
+  ///
+  /// (ja) キーのリストを返します。リストでない場合や、
+  /// 要素の型が違う場合は例外にします。
+  ///
+  /// * [src] : The map.
+  /// * [key] : The key.
+  /// * [where] : The place in the query.
+  /// * [kind] : The kind of the value, for the message (e.g. a list of maps).
+  static List<T> list<T>(
+    Map<String, dynamic> src,
+    String key,
+    String where,
+    String kind,
+  ) {
+    final List<dynamic> v = value(src, key, where, kind);
+    if (v.every((e) => e is T)) return v.cast<T>();
+    return value({key: null}, key, where, kind);
+  }
+
   /// (en) Returns the value of a required key.
   ///
   /// (ja) 必須のキーの値を返します。

@@ -107,6 +107,19 @@ def query(r):
     return q
 
 
+def spoil(r, q):
+    """クエリの中の値を1つ、種類の違うものに替えるか、消す。"""
+    while True:
+        key = r.choice(list(q) if isinstance(q, dict) else range(len(q)))
+        if q[key] and isinstance(q[key], (dict, list)) and r.random() < 0.8:
+            q = q[key]
+        elif isinstance(q, dict) and r.random() < 0.2:
+            return q.pop(key)
+        else:
+            q[key] = r.choice([None, {}, [], "", 0, False, True, 5, 1.5, "x", "false", [1], ["s"], {"x": 1}, [{"x": 1}]])
+            return None
+
+
 def request(r):
     if r.random() < 0.1:
         return {"className": "TransactionQuery", "queries": [query(r) for _ in range(r.randrange(1, 4))]}
@@ -162,6 +175,8 @@ def main(driver, seed, seconds):
         dart("new")
         for _ in range(60):
             q = request(r)
+            if r.random() < 0.1:
+                spoil(r, q)
             log.append(q)
             a, b = same(python(lambda: db.execute_query_object(json.loads(json.dumps(q))).to_dict())), same(dart("query", query=q))
             x, y = python(db.to_dict), dart("dump")

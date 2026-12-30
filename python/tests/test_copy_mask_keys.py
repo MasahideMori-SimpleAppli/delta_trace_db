@@ -1,7 +1,9 @@
 # coding: utf-8
 import json
 
-from delta_trace_db import (DeltaTraceDatabase, EnumQueryType, Permission, Query, QueryBuilder, RawQueryBuilder,
+import pytest
+
+from delta_trace_db import (DeltaTraceDatabase, EnumQueryType, Permission, Query, QueryFormatError, QueryBuilder, RawQueryBuilder,
                             TransactionQuery, UtilQuery)
 
 
@@ -133,7 +135,8 @@ def test_mask_rejects_unsafe_input():
 
     assert mask(maskValue=nest(97)) == (True, False)
     assert mask(maskValue=nest(98)) == (False, True)
-    assert mask(maskFields="id") == (False, True)
+    with pytest.raises(QueryFormatError):
+        mask(maskFields="id")
     # null は安全側（true）として扱う。
     q = RawQueryBuilder.mask(target="a", mask_fields=["id"], mask_value=0).build().to_dict()
     assert Query.from_dict({**q, "addMissingFields": None}).add_missing_fields is True

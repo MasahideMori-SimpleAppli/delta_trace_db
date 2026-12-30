@@ -58,8 +58,6 @@ class Cause extends CloneableFile {
   });
 
   /// double型への変換用。
-  static double _d(dynamic value) => (value as num).toDouble();
-
   /// (en) Restore this object from the dictionary.
   ///
   /// (ja) このオブジェクトを辞書から復元します。
@@ -67,17 +65,51 @@ class Cause extends CloneableFile {
   /// * [src] : A dictionary made with toDict of this class.
   factory Cause.fromDict(Map<String, dynamic> src) {
     return Cause(
-      serial: src["serial"],
-      chainParentSerial: src["chainParentSerial"],
-      who: Actor.fromDict(src["who"]),
-      when: TemporalTrace.fromDict(src["when"]),
-      what: src["what"],
-      why: src["why"],
-      from: src["from"],
-      context: src["context"] != null
-          ? UtilNonFinite.decodeMap(src["context"]) as Map<String, dynamic>
-          : null,
-      confidenceScore: _d(UtilNonFinite.decode(src["confidenceScore"])),
+      serial: QueryFormatError.value<String?>(
+        src,
+        "serial",
+        "Cause",
+        "a string",
+      ),
+      chainParentSerial: QueryFormatError.value<String?>(
+        src,
+        "chainParentSerial",
+        "Cause",
+        "a string",
+      ),
+      who: Actor.fromDict(
+        QueryFormatError.value<Map<String, dynamic>>(
+          src,
+          "who",
+          "Cause",
+          "a map",
+        ),
+      ),
+      when: TemporalTrace.fromDict(
+        QueryFormatError.value<Map<String, dynamic>>(
+          src,
+          "when",
+          "Cause",
+          "a map",
+        ),
+      ),
+      what: QueryFormatError.value<String>(src, "what", "Cause", "a string"),
+      why: QueryFormatError.value<String>(src, "why", "Cause", "a string"),
+      from: QueryFormatError.value<String>(src, "from", "Cause", "a string"),
+      context: UtilNonFinite.decodeMap(
+        QueryFormatError.value<Map<String, dynamic>?>(
+          src,
+          "context",
+          "Cause",
+          "a map",
+        ),
+      ),
+      confidenceScore: QueryFormatError.value<num>(
+        {"confidenceScore": UtilNonFinite.decode(src["confidenceScore"])},
+        "confidenceScore",
+        "Cause",
+        "a number",
+      ).toDouble(),
     );
   }
 

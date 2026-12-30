@@ -57,7 +57,7 @@ def test_warnings_of_json(db):
 
 def test_warnings_do_not_throw_after_the_change(db):
     q = {"className": "Query", "target": "new", "type": "add", "addData": [{"id": 1}], "withWarnings": True}
-    r = db.execute_query_object({**q, "maskFields": 1, "limt": 1})
+    r = db.execute_query_object({**q, "maskFields": [1], "limt": 1})
     assert r.is_success and codes(r) == [("unknownKey", "limt", ["limit"])]
 
 

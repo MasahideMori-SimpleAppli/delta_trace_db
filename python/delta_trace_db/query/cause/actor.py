@@ -8,6 +8,7 @@ from delta_trace_db.db.util_copy import UtilCopy
 from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.cause.enum_actor_type import EnumActorType
 from delta_trace_db.query.cause.permission import Permission
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 # 深いコレクション比較（Dart の DeepCollectionEquality 相当）
@@ -190,32 +191,23 @@ class Actor(CloneableFile):
 
     @classmethod
     def from_dict(cls, src: Dict[str, Any]) -> "Actor":
-        m_collection_permissions: Optional[Dict[str, Dict[str, Any]]] = None
-        if src.get("collectionPermissions") is not None:
-            m_collection_permissions = {
-                k: v for k, v in src["collectionPermissions"].items()
-            }
-
-        collection_permissions: Optional[Dict[str, Permission]] = None
-        if m_collection_permissions is not None:
-            collection_permissions = {
-                key: Permission.from_dict(value)
-                for key, value in m_collection_permissions.items()
-            }
-
+        permissions = QueryFormatError.value(src, "collectionPermissions", "a map", "Actor")
+        name, email, operation_in_day = src.get("name"), src.get("email"), src.get("operationInDay")
         return cls(
-            actor_type=EnumActorType[src["type"]],
-            actor_id=src["id"],
-            collection_permissions=collection_permissions,
-            context=UtilNonFinite.decode_map(src.get("context")),
-            name=src.get("name"),
-            email=src.get("email"),
+            actor_type=QueryFormatError.parse_enum(EnumActorType, QueryFormatError.require(src, "type", "Actor"), "Actor.type"),
+            actor_id=QueryFormatError.value(src, "id", "a string", "Actor", True),
+            collection_permissions=None if permissions is None else {
+                k: Permission.from_dict(QueryFormatError.value(permissions, k, "a map", "Actor.collectionPermissions", True))
+                for k in permissions},
+            context=UtilNonFinite.decode_map(QueryFormatError.value(src, "context", "a map", "Actor")),
+            name=name if isinstance(name, str) else None,
+            email=email if isinstance(email, str) else None,
             created_at=_parse_dt(src, "createdAt"),
             updated_at=_parse_dt(src, "updatedAt"),
             last_access=_parse_dt(src, "lastAccess"),
             last_access_day=_parse_dt(src, "lastAccessDay"),
-            operation_in_day=src.get("operationInDay"),
-            device_ids=src.get("deviceIds"),
+            operation_in_day=operation_in_day if type(operation_in_day) is int else None,
+            device_ids=QueryFormatError.value(src, "deviceIds", "a list of strings", "Actor"),
         )
 
     @override

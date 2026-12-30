@@ -2,6 +2,7 @@
 from typing import Any, Dict, override
 
 from file_state_manager.cloneable_file import CloneableFile
+from delta_trace_db.query.query_format_error import QueryFormatError
 
 
 class AggregateJoin(CloneableFile):
@@ -61,10 +62,10 @@ class AggregateJoin(CloneableFile):
             A dictionary made with to_dict of this class.
         """
         return cls(
-            collection=src["collection"],
-            local_key=src["localKey"],
-            foreign_key=src["foreignKey"],
-            alias=src["alias"],
+            collection=QueryFormatError.value(src, "collection", "a string", "AggregateJoin", True),
+            local_key=QueryFormatError.value(src, "localKey", "a string", "AggregateJoin", True),
+            foreign_key=QueryFormatError.value(src, "foreignKey", "a string", "AggregateJoin", True),
+            alias=QueryFormatError.value(src, "alias", "a string", "AggregateJoin", True),
         )
 
     @override

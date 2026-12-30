@@ -1,3 +1,4 @@
+import 'package:delta_trace_db/src/query/query_format_error.dart';
 import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:file_state_manager/file_state_manager.dart';
 
@@ -65,14 +66,56 @@ class MergeQueryParams extends CloneableFile {
   /// * [src] : A dictionary made with toDict of this class.
   factory MergeQueryParams.fromDict(Map<String, dynamic> src) {
     return MergeQueryParams(
-      base: src["base"],
-      source: List<String>.from(src["source"]),
-      relationKey: src["relationKey"],
-      sourceKeys: List<String>.from(src["sourceKeys"]),
-      output: src["output"],
-      dslTmp: UtilNonFinite.decodeMap(src["dslTmp"]),
-      serialBase: src["serialBase"],
-      serialKey: src["serialKey"],
+      base: QueryFormatError.value<String>(
+        src,
+        "base",
+        "MergeQueryParams",
+        "a string",
+      ),
+      source: QueryFormatError.list<String>(
+        src,
+        "source",
+        "MergeQueryParams",
+        "a list of strings",
+      ),
+      relationKey: QueryFormatError.value<String>(
+        src,
+        "relationKey",
+        "MergeQueryParams",
+        "a string",
+      ),
+      sourceKeys: QueryFormatError.list<String>(
+        src,
+        "sourceKeys",
+        "MergeQueryParams",
+        "a list of strings",
+      ),
+      output: QueryFormatError.value<String>(
+        src,
+        "output",
+        "MergeQueryParams",
+        "a string",
+      ),
+      dslTmp: UtilNonFinite.decodeMap(
+        QueryFormatError.value<Map<String, dynamic>>(
+          src,
+          "dslTmp",
+          "MergeQueryParams",
+          "a map",
+        ),
+      ),
+      serialBase: QueryFormatError.value<String?>(
+        src,
+        "serialBase",
+        "MergeQueryParams",
+        "a string",
+      ),
+      serialKey: QueryFormatError.value<String?>(
+        src,
+        "serialKey",
+        "MergeQueryParams",
+        "a string",
+      ),
     );
   }
 

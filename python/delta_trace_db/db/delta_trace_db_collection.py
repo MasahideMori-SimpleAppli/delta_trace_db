@@ -745,6 +745,8 @@ class Collection(CloneableFile):
         q: Query
             The query.
         """
+        if q.template is None:
+            raise ValueError("template is required.")
         # 不正な値や、書き込むとDBを保存できなくなる深さの値は、変更前に例外にする。
         template = UtilCopy.jsonable_deep_copy(q.template, depth=1)
         for item in self._data:
