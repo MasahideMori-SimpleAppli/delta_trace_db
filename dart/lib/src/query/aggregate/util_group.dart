@@ -137,9 +137,7 @@ class UtilGroup {
         final int diff = (t.weekday - (g.weekStart ?? 1) + 7) % 7;
         final DateTime w = DateTime.utc(t.year, t.month, t.day - diff);
         if (w.year < 1 || w.year > 9999) {
-          throw ArgumentError(
-            "Date-time out of range for field '${g.field}'.",
-          );
+          throw ArgumentError("Date-time out of range for field '${g.field}'.");
         }
         return _date(w);
       case EnumAggregateGroupUnit.month:

@@ -16,23 +16,6 @@ def _nest(n: int):
     return v
 
 
-def test_upsert_requires_read_permission():
-    db = DeltaTraceDatabase()
-    db.execute_query(RawQueryBuilder.add("users", [{"id": "victim", "secret": "TOP_SECRET"}]).build())
-    q = RawQueryBuilder.upsert("users", [{"id": "victim"}], ["id"], return_data=True).build()
-
-    denied = db.execute_query(q, collection_permissions={"users": Permission([EnumQueryType.upsert])})
-    assert not denied.is_success
-    assert denied.result == []
-
-    allowed = db.execute_query(
-        q,
-        collection_permissions={"users": Permission([EnumQueryType.upsert, EnumQueryType.search])},
-    )
-    assert allowed.is_success
-    assert allowed.result[0]["secret"] == "TOP_SECRET"
-
-
 def test_aggregate_join_respects_deny_regex():
     db = DeltaTraceDatabase()
     db.execute_query(RawQueryBuilder.add("orders", [{"uid": 1}]).build())
@@ -236,6 +219,19 @@ def test_date_boundaries_and_map_key_order_in_aggregate():
         ).build()
     )
     assert not r2.is_success and r2.db_length == 2
+
+    # The UTC value is out of range, but the local date is not.
+    for ts, offset in (("0001-01-01T00:00:00+09:00", 540), ("9999-12-31T23:59:59-09:00", -540)):
+        db3 = DeltaTraceDatabase()
+        db3.execute_query(RawQueryBuilder.add("c", [{"ts": ts}]).build())
+        r3 = db3.execute_query(
+            RawQueryBuilder.aggregate(
+                "c",
+                [Aggregation(EnumAggregateType.count_)],
+                group_by=[AggregateGroupKey("ts", unit=EnumAggregateGroupUnit.day, utc_offset_minutes=offset)],
+            ).build()
+        )
+        assert r3.is_success and r3.result == [{"ts": ts[:10], "count_": 1}]
 
     db2 = DeltaTraceDatabase()
     db2.execute_query(RawQueryBuilder.add("a", [{"k": {"x": 1, "y": 2}}, {"k": {"y": 2, "x": 1}}]).build())

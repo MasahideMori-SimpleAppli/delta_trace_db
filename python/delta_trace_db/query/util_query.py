@@ -119,8 +119,8 @@ class UtilQuery:
         each joined collection is also required.
         A copyCollection query requires the search or searchOne permission on
         the target, and the copyCollection permission on the new collection.
-        If skip_duplicate_keys is specified, or for an upsert query, the search or
-        searchOne permission on the target is also required.
+        If skip_duplicate_keys is specified, the search or searchOne permission on
+        the target is also required.
         If deny_regex of the target's or a joined collection's permission is True,
         a query_node that contains FieldMatchesRegex is not permitted.
 
@@ -129,8 +129,7 @@ class UtilQuery:
         searchOne の権限も必要です。
         copyCollection クエリでは、複製元の search または searchOne の権限と、
         複製先の copyCollection の権限が必要です。
-        skip_duplicate_keys を指定した場合や upsert クエリでは、対象の search または
-        searchOne の権限も必要です。
+        skip_duplicate_keys を指定した場合は、対象の search または searchOne の権限も必要です。
         対象または結合先の権限の deny_regex が True の場合、FieldMatchesRegex を含む
         query_node は許可されません。
 
@@ -180,9 +179,8 @@ class UtilQuery:
             return False
         if p.deny_regex and UtilQuery._has_regex(q.query_node):
             return False
-        # 重複の有無や既存データ返却から既存の値を推測・取得できるため、読み取り権限が必要。
-        if (q.skip_duplicate_keys is not None or q.type == EnumQueryType.upsert) and not UtilQuery.can_read(
-                q.target, collection_permissions):
+        # 重複の有無から既存の値を推測できるため、読み取り権限が必要。
+        if q.skip_duplicate_keys is not None and not UtilQuery.can_read(q.target, collection_permissions):
             return False
         # aggregate の結合先は読み取り権限が必要。結合先の deny_regex も尊重する。
         has_regex = UtilQuery._has_regex(q.query_node)

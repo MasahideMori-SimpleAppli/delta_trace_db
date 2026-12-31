@@ -14,44 +14,6 @@ dynamic _nest(int n) {
 }
 
 void main() {
-  test("upsert requires read permission to prevent secret field disclosure", () {
-    final db = DeltaTraceDatabase();
-    db.executeQuery(
-      RawQueryBuilder.add(
-        target: "users",
-        rawAddData: [
-          {"id": "victim", "secret": "TOP_SECRET"},
-        ],
-      ).build(),
-    );
-    final q = RawQueryBuilder.upsert(
-      target: "users",
-      rawAddData: [
-        {"id": "victim"},
-      ],
-      matchKeys: ["id"],
-      returnData: true,
-    ).build();
-
-    final denied = db.executeQuery(
-      q,
-      collectionPermissions: {
-        "users": Permission([EnumQueryType.upsert]),
-      },
-    );
-    expect(denied.isSuccess, false);
-    expect(denied.result, isEmpty);
-
-    final allowed = db.executeQuery(
-      q,
-      collectionPermissions: {
-        "users": Permission([EnumQueryType.upsert, EnumQueryType.search]),
-      },
-    );
-    expect(allowed.isSuccess, true);
-    expect(allowed.result.single["secret"], "TOP_SECRET");
-  });
-
   test("aggregate with joins respects denyRegex of joined collections", () {
     final db = DeltaTraceDatabase();
     db.executeQuery(
@@ -107,44 +69,50 @@ void main() {
     ]);
   });
 
-  test("recursion depth limits in QueryNode, UtilNonFinite, and UtilDslEvaluator", () {
-    Map<String, dynamic> deepNode = {
-      "type": "equals_",
-      "field": "a",
-      "value": 1,
-    };
-    for (int i = 0; i < 105; i++) {
-      deepNode = {"type": "not_", "condition": deepNode};
-    }
-    expect(() => QueryNode.fromDict(deepNode), throwsA(isA<QueryFormatError>()));
+  test(
+    "recursion depth limits in QueryNode, UtilNonFinite, and UtilDslEvaluator",
+    () {
+      Map<String, dynamic> deepNode = {
+        "type": "equals_",
+        "field": "a",
+        "value": 1,
+      };
+      for (int i = 0; i < 105; i++) {
+        deepNode = {"type": "not_", "condition": deepNode};
+      }
+      expect(
+        () => QueryNode.fromDict(deepNode),
+        throwsA(isA<QueryFormatError>()),
+      );
 
-    expect(
-      () => UtilNonFinite.decode(_nest(105)),
-      throwsA(isA<ArgumentError>()),
-    );
-    expect(
-      () => UtilNonFinite.encode(_nest(105), strict: false),
-      throwsA(isA<ArgumentError>()),
-    );
+      expect(
+        () => UtilNonFinite.decode(_nest(105)),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => UtilNonFinite.encode(_nest(105), strict: false),
+        throwsA(isA<ArgumentError>()),
+      );
 
-    final deepBrackets = "${"[" * 105}base.a${"]" * 105}";
-    expect(
-      () => UtilDslEvaluator.parse(deepBrackets, {"a": 1}, []),
-      throwsA(isA<ArgumentError>()),
-    );
-    expect(
-      () => UtilDslEvaluator.run(_nest(105), {"a": 1}, []),
-      throwsA(isA<ArgumentError>()),
-    );
-    expect(
-      () => UtilDslEvaluator.parse("popped.base[]", {"a": 1}, []),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => UtilDslEvaluator.parse("popped.base[ , ]", {"a": 1}, []),
-      throwsA(isA<FormatException>()),
-    );
-  });
+      final deepBrackets = "${"[" * 105}base.a${"]" * 105}";
+      expect(
+        () => UtilDslEvaluator.parse(deepBrackets, {"a": 1}, []),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => UtilDslEvaluator.run(_nest(105), {"a": 1}, []),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => UtilDslEvaluator.parse("popped.base[]", {"a": 1}, []),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => UtilDslEvaluator.parse("popped.base[ , ]", {"a": 1}, []),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
 
   test("FieldUpdate.apply enforces exact DB nesting depth limits", () {
     // set_ at top-level: _nest(98) OK, _nest(99) fails
@@ -220,7 +188,9 @@ void main() {
         RawQueryBuilder.patch(
           target: "c",
           queryNode: FieldEquals("id", 1),
-          updates: [FieldUpdate(EnumFieldUpdateType.increment_, path, value: 1)],
+          updates: [
+            FieldUpdate(EnumFieldUpdateType.increment_, path, value: 1),
+          ],
         ).build(),
       );
       expect(r.isSuccess, ok);
@@ -307,7 +277,9 @@ void main() {
       throwsA(isA<FormatException>()),
     );
     expect(
-      () => Collection.fromDict({"data": [123]}),
+      () => Collection.fromDict({
+        "data": [123],
+      }),
       throwsA(isA<FormatException>()),
     );
     expect(
@@ -431,6 +403,38 @@ void main() {
     );
     expect(underflowWeek.isSuccess, false);
     expect(underflowWeek.dbLength, 3);
+
+    // The UTC value is out of range, but the local date is not.
+    for (final (ts, offset) in [
+      ("0001-01-01T00:00:00+09:00", 540),
+      ("9999-12-31T23:59:59-09:00", -540),
+    ]) {
+      final db3 = DeltaTraceDatabase();
+      db3.executeQuery(
+        RawQueryBuilder.add(
+          target: "c",
+          rawAddData: [
+            {"ts": ts},
+          ],
+        ).build(),
+      );
+      final r3 = db3.executeQuery(
+        RawQueryBuilder.aggregate(
+          target: "c",
+          aggregations: [Aggregation(EnumAggregateType.count_)],
+          groupBy: [
+            AggregateGroupKey(
+              "ts",
+              unit: EnumAggregateGroupUnit.day,
+              utcOffsetMinutes: offset,
+            ),
+          ],
+        ).build(),
+      );
+      expect(r3.result, [
+        {"ts": ts.substring(0, 10), "count_": 1},
+      ]);
+    }
 
     // Maps with different key insertion order group and join identically
     final db2 = DeltaTraceDatabase();

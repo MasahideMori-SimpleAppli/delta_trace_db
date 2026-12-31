@@ -106,9 +106,9 @@ class Collection extends CloneableFile {
       throw FormatException("Invalid format: 'serialNum' should be an int.");
     }
     // NaN などを表す辞書の1段を深さに数えないように、数値に戻してから調べる。
-    _data = (UtilCopy.jsonableDeepCopy(UtilNonFinite.decodeItems(rawData))
-            as List)
-        .cast<Map<String, dynamic>>();
+    _data =
+        (UtilCopy.jsonableDeepCopy(UtilNonFinite.decodeItems(rawData)) as List)
+            .cast<Map<String, dynamic>>();
     _serialNum = serialNum;
   }
 

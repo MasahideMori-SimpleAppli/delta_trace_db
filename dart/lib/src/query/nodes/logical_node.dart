@@ -18,14 +18,16 @@ class AndNode extends QueryNode {
   factory AndNode.fromDict(Map<String, dynamic> src, {int depth = 0}) {
     return AndNode(
       QueryFormatError.list<Map<dynamic, dynamic>>(
-        src,
-        'conditions',
-        'QueryNode',
-        'a list of maps',
-      )
+            src,
+            'conditions',
+            'QueryNode',
+            'a list of maps',
+          )
           .map(
-            (e) =>
-                QueryNode.fromDict(Map<String, dynamic>.from(e), depth: depth + 1),
+            (e) => QueryNode.fromDict(
+              Map<String, dynamic>.from(e),
+              depth: depth + 1,
+            ),
           )
           .toList(),
     );
@@ -61,14 +63,16 @@ class OrNode extends QueryNode {
   factory OrNode.fromDict(Map<String, dynamic> src, {int depth = 0}) {
     return OrNode(
       QueryFormatError.list<Map<dynamic, dynamic>>(
-        src,
-        'conditions',
-        'QueryNode',
-        'a list of maps',
-      )
+            src,
+            'conditions',
+            'QueryNode',
+            'a list of maps',
+          )
           .map(
-            (e) =>
-                QueryNode.fromDict(Map<String, dynamic>.from(e), depth: depth + 1),
+            (e) => QueryNode.fromDict(
+              Map<String, dynamic>.from(e),
+              depth: depth + 1,
+            ),
           )
           .toList(),
     );

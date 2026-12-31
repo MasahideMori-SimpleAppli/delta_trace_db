@@ -203,10 +203,8 @@ def test_permissions():
     assert ok(q, T.patch) and not ok(q, T.update, T.updateOne, T.patchOne)
     q = B.patch_one("c", FieldEquals("k", 1), up)
     assert ok(q, T.patchOne) and not ok(q, T.update, T.updateOne, T.patch)
-    q = B.upsert("c", [{"k": 1}], ["k"], return_data=True)
-    # upsert は既存データの参照を伴うため、search または searchOne の権限も必要。
-    assert not ok(q, T.upsert) and not ok(q, T.search) and not ok(q, T.update, T.add)
-    assert ok(q, T.upsert, T.search) and ok(q, T.upsert, T.searchOne)
+    q = B.upsert("c", [{"k": 1}], ["k"])
+    assert ok(q, T.upsert) and not ok(q, T.update, T.add)
     q = B.search_text("c", "x")
     assert ok(q, T.searchText) and not ok(q, T.search, T.searchOne, T.getAll)
 

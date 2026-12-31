@@ -141,7 +141,8 @@ class UtilGroup:
             raise ValueError(f"Cannot read the value of field '{g.field}' as a date-time.")
         # 区切りに使うタイムゾーンでの日時にする。naive な値は、そのタイムゾーンでの日時そのもの。
         try:
-            t = d.astimezone(tz) if UtilValueParse.is_aware(d) else d
+            # astimezone は途中で UTC に直すため、結果が範囲内でも失敗することがある。差だけを足す。
+            t = d.replace(tzinfo=None) + (tz.utcoffset(None) - d.utcoffset()) if UtilValueParse.is_aware(d) else d
             start_month = g.start_month if g.start_month is not None else 1
             i = (t.month - start_month + 12) % 12
             if g.unit == EnumAggregateGroupUnit.day:

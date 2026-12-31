@@ -9,6 +9,19 @@
 * Fixed an exception of `Query.fromDict` if `cause` is an empty map. It is now treated as no cause, as in the Python version.
 * The repository now contains both the Dart and Python versions, and this package was moved to `dart/`.
   If you use this package directly from Git, add `path: dart` to the dependency.
+* **Breaking change**: Conditions (`and_`, `or_`, `not_`) nested more than 100 levels in a query in JSON are now refused with `QueryFormatError`,
+  and values nested more than 100 levels with `ArgumentError`. Previously, very deep input could cause a stack overflow.
+* **Breaking change**: An `aggregate` query that contains `FieldMatchesRegex` is now not permitted if `denyRegex` is true for a joined collection.
+  Previously, only that of the target collection was checked.
+* **Breaking change**: `popped.N[]` without a path in `dslTmp` of a `merge` query now fails.
+* Date-times in the year 0000 are no longer read as date-times, as in the Python version.
+* `Collection.fromDict` now throws `FormatException` if `data` or `serialNum` is of a wrong kind.
+* Fixed a bug where `patch` could store data nested too deeply, after which the DB could not be saved.
+* Fixed a bug where a collection stopped notifying its listeners if a transaction failed while it was being prepared.
+* Fixed `groupBy` and `joins` of `aggregate` queries: maps with the same content are now treated as equal regardless of the order of the keys.
+* Fixed `groupBy` with `unit` near the years 1 and 9999. It now fails with a clear message only if the resulting date is out of that range.
+* `withWarnings` now also reports unknown column names in `csvText` of `addCsv`.
+* The schema now collects up to 5 examples of a field even if a value is longer than 40 characters.
 
 ## 0.11.4 (2026-12-30)
 

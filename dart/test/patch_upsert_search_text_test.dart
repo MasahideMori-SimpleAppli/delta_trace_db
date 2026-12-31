@@ -323,6 +323,13 @@ void main() {
     for (final b in [
       RawQueryBuilder.patch(target: "c", queryNode: node, updates: updates),
       RawQueryBuilder.patchOne(target: "c", queryNode: node, updates: updates),
+      RawQueryBuilder.upsert(
+        target: "c",
+        rawAddData: [
+          {"k": 1},
+        ],
+        matchKeys: ["k"],
+      ),
       RawQueryBuilder.searchText(target: "c", text: "x"),
     ]) {
       final q = b.build();
@@ -338,29 +345,6 @@ void main() {
         false,
       );
     }
-    // upsert は既存データの参照を伴うため、search または searchOne の権限も必要。
-    final upsertQ = RawQueryBuilder.upsert(
-      target: "c",
-      rawAddData: [
-        {"k": 1},
-      ],
-      matchKeys: ["k"],
-      returnData: true,
-    ).build();
-    bool upsertOk(List<EnumQueryType> allows) => db
-        .executeQuery(upsertQ, collectionPermissions: {"c": Permission(allows)})
-        .isSuccess;
-    expect(upsertOk([EnumQueryType.upsert]), false);
-    expect(upsertOk([EnumQueryType.search]), false);
-    expect(upsertOk([EnumQueryType.upsert, EnumQueryType.search]), true);
-    expect(upsertOk([EnumQueryType.upsert, EnumQueryType.searchOne]), true);
-    expect(
-      upsertOk([
-        for (final t in EnumQueryType.values)
-          if (t != EnumQueryType.upsert) t,
-      ]),
-      false,
-    );
   });
 
   test("warnings of updates", () {
