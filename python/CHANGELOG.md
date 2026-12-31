@@ -27,6 +27,7 @@
 * Fixed a bug where a collection stopped notifying its listeners if a transaction failed while it was being prepared.
 * Fixed `groupBy` and `joins` of `aggregate` queries: maps with the same content are now treated as equal regardless of the order of the keys.
 * Fixed `groupBy` with `unit` near the years 1 and 9999. It now fails with a clear message only if the resulting date is out of that range.
+* Fixed `FieldIn` and `FieldNotIn` matching wrong items if `values` was an iterator that can be read only once, such as a generator.
 * `withWarnings` now also reports unknown column names in `csvText` of `addCsv`.
 * The schema now collects up to 5 examples of a field even if a value is longer than 40 characters.
 

@@ -725,7 +725,8 @@ class FieldIn(QueryNode):
             The compare value.
         """
         self.field = field
-        self.values = values
+        # 一度しか読めないイテレータは、アイテムごとに調べられるようにリストにする。
+        self.values = values if isinstance(values, (list, tuple, set, frozenset)) else list(values)
 
     @classmethod
     def from_dict(cls, src: dict):
@@ -760,7 +761,8 @@ class FieldNotIn(QueryNode):
             The compare value.
         """
         self.field = field
-        self.values = values
+        # 一度しか読めないイテレータは、アイテムごとに調べられるようにリストにする。
+        self.values = values if isinstance(values, (list, tuple, set, frozenset)) else list(values)
 
     @classmethod
     def from_dict(cls, src: dict):

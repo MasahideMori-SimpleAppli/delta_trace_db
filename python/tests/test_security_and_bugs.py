@@ -190,6 +190,10 @@ def test_util_warning_detects_add_csv_typo():
 def test_util_compare_contains_on_generator():
     assert UtilCompare.contains((x for x in [1, 2, 3]), 2) is True
     assert UtilCompare.contains((x for x in [1, 2, 3]), True) is False
+    db = DeltaTraceDatabase()
+    db.execute_query(RawQueryBuilder.add("c", [{"a": 1}, {"a": 2}, {"a": 3}]).build())
+    for node, count in ((FieldIn("a", (x for x in [2, 1])), 2), (FieldNotIn("a", (x for x in [2, 1])), 1)):
+        assert db.execute_query(RawQueryBuilder.search("c", node).build()).hit_count == count
 
 
 def test_date_boundaries_and_map_key_order_in_aggregate():
