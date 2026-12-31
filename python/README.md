@@ -42,7 +42,7 @@ For detailed usage, including how to write queries, see the documentation:
 The skill for Python ([skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/python/delta_trace_db/.agents/skills/delta-trace-db-python)) is included in this package. Run this in your project to install it:
 
 ```bash
-uvx library-skills --claude
+uvx library-skills --claude --skill delta-trace-db-python
 ```
 
 `--claude` is for Claude Code. You can omit it for other assistants.  

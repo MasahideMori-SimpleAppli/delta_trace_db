@@ -1,4 +1,4 @@
-## Unreleased
+## 0.12.0 (2026-12-31)
 
 * The repository was merged into that of the Dart version. This package is now in `python/` of
   https://github.com/MasahideMori-SimpleAppli/delta_trace_db .
@@ -30,6 +30,7 @@
 * Fixed `FieldIn` and `FieldNotIn` matching wrong items if `values` was an iterator that can be read only once, such as a generator.
 * `withWarnings` now also reports unknown column names in `csvText` of `addCsv`.
 * The schema now collects up to 5 examples of a field even if a value is longer than 40 characters.
+* Improved the documentation on the order of strings, permissions and nesting limits.
 
 ## 0.11.4 (2026-12-30)
 

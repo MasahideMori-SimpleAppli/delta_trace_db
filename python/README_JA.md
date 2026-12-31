@@ -36,7 +36,7 @@ NoSQLですが、ネストされた子クラスの値についても全文検索
 Python 用のスキル（[skills/delta-trace-db-python](https://github.com/MasahideMori-SimpleAppli/delta_trace_db/tree/main/python/delta_trace_db/.agents/skills/delta-trace-db-python)）はこのパッケージに同梱されています。プロジェクトで次のコマンドを実行すると導入できます。
 
 ```bash
-uvx library-skills --claude
+uvx library-skills --claude --skill delta-trace-db-python
 ```
 
 `--claude` は Claude Code 用です。ほかのアシスタントでは外せます。  

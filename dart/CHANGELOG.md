@@ -1,4 +1,4 @@
-## Unreleased
+## 0.12.0 (2026-12-31)
 
 * Strings are now sorted and compared (`>`, `<`, `>=`, `<=`) in the order of Unicode code points, as in the Python version.
   Only comparisons of characters above U+FFFF, such as emoji, with U+E000 to U+FFFF, such as full-width letters and half-width katakana, are affected.
@@ -22,6 +22,7 @@
 * Fixed `groupBy` with `unit` near the years 1 and 9999. It now fails with a clear message only if the resulting date is out of that range.
 * `withWarnings` now also reports unknown column names in `csvText` of `addCsv`.
 * The schema now collects up to 5 examples of a field even if a value is longer than 40 characters.
+* Improved the documentation on the order of strings, permissions and nesting limits.
 
 ## 0.11.4 (2026-12-30)
 
