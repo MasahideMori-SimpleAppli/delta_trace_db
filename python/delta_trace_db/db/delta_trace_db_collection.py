@@ -100,13 +100,19 @@ class Collection(CloneableFile):
         src : Dict[str, Any]
             A dictionary made with toDict of this class.
         """
+        raw_data = src.get("data", [])
+        if not isinstance(raw_data, list) or not all(isinstance(i, dict) for i in raw_data):
+            raise ValueError("Invalid format: 'data' should be a list of dicts")
+        serial_num = src.get("serialNum", 0)
+        if isinstance(serial_num, bool) or not isinstance(serial_num, int):
+            raise ValueError("Invalid format: 'serialNum' should be an int")
         instance = cls()
         # NaN などを表す辞書の1段を深さに数えないように、数値に戻してから調べる。
         try:
-            instance._data = UtilCopy.jsonable_deep_copy(UtilNonFinite.decode_items(src.get("data", [])))
+            instance._data = UtilCopy.jsonable_deep_copy(UtilNonFinite.decode_items(raw_data))
         except RecursionError:
             raise ValueError('Exceeded max allowed nesting depth') from None
-        instance._serial_num = src.get("serialNum", 0)
+        instance._serial_num = serial_num
         return instance
 
     @override

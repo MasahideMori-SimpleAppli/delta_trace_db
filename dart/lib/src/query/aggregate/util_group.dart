@@ -1,8 +1,6 @@
-import 'dart:convert';
-
 import 'package:delta_trace_db/delta_trace_db.dart';
-import 'package:delta_trace_db/src/db/util_non_finite.dart';
 import 'package:delta_trace_db/src/query/aggregate/util_aggregate.dart';
+import 'package:delta_trace_db/src/query/aggregate/util_join.dart';
 import 'package:delta_trace_db/src/query/util_date_time.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 
@@ -52,7 +50,7 @@ class UtilGroup {
       final List<dynamic> values = [
         for (final AggregateGroupKey g in groupBy) _keyValue(item, g),
       ];
-      final String k = jsonEncode(UtilNonFinite.encode(values, strict: false));
+      final String k = UtilJoin.jsonKey(values);
       keys.putIfAbsent(k, () => values);
       groups.putIfAbsent(k, () => []).add(item);
     }
@@ -127,6 +125,9 @@ class UtilGroup {
       d,
       offset,
     ).add(Duration(minutes: offset));
+    if (t.year < 1 || t.year > 9999) {
+      throw ArgumentError("Date-time out of range for field '${g.field}'.");
+    }
     final int startMonth = g.startMonth ?? 1;
     final int i = (t.month - startMonth + 12) % 12;
     switch (g.unit!) {
@@ -134,7 +135,13 @@ class UtilGroup {
         return _date(t);
       case EnumAggregateGroupUnit.week:
         final int diff = (t.weekday - (g.weekStart ?? 1) + 7) % 7;
-        return _date(DateTime.utc(t.year, t.month, t.day - diff));
+        final DateTime w = DateTime.utc(t.year, t.month, t.day - diff);
+        if (w.year < 1 || w.year > 9999) {
+          throw ArgumentError(
+            "Date-time out of range for field '${g.field}'.",
+          );
+        }
+        return _date(w);
       case EnumAggregateGroupUnit.month:
         return _month(t.year, t.month);
       case EnumAggregateGroupUnit.quarter:
@@ -165,8 +172,8 @@ class UtilGroup {
   /// * [month] : The month.
   static String _month(int year, int month) {
     final int total = year * 12 + month - 1;
-    final String y = (total ~/ 12).toString().padLeft(4, '0');
-    final String m = (total % 12 + 1).toString().padLeft(2, '0');
-    return "$y-$m";
+    final int m = total % 12;
+    final int y = (total - m) ~/ 12;
+    return "${y.toString().padLeft(4, '0')}-${(m + 1).toString().padLeft(2, '0')}";
   }
 }

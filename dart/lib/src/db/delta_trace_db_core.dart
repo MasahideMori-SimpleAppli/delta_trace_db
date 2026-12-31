@@ -818,10 +818,12 @@ class DeltaTraceDatabase extends CloneableFile {
     }
     // トランザクション付き処理を開始。
     List<QueryResult> rq = [];
+    Map<String, Collection> buff = {};
+    Set<String> nonExistTargets = {};
     try {
       // 一時的に保存が必要なコレクションを計算してバッファします。
-      Map<String, Collection> buff = {};
-      Set<String> nonExistTargets = {};
+      // 先に全ての clone() を完了してからトランザクションモードに切り替えることで、
+      // clone() の途中で例外が起きても他コレクションがトランザクションモードのまま残らないようにします。
       for (Query i in q.queries) {
         if (buff.containsKey(i.target)) {
           continue;
@@ -829,12 +831,13 @@ class DeltaTraceDatabase extends CloneableFile {
           final Collection? tCollection = findCollection(i.target);
           if (tCollection != null) {
             buff[i.target] = tCollection.clone();
-            // コレクションをトランザクションモードに変更する。
-            tCollection.changeTransactionMode(true);
           } else {
             nonExistTargets.add(i.target);
           }
         }
+      }
+      for (String key in buff.keys) {
+        findCollection(key)?.changeTransactionMode(true);
       }
       // クエリを実行します。
       try {
@@ -870,6 +873,9 @@ class DeltaTraceDatabase extends CloneableFile {
       }
       return TransactionQueryResult(isSuccess: true, results: rq);
     } catch (e, stack) {
+      for (String key in buff.keys) {
+        findCollection(key)?.changeTransactionMode(false);
+      }
       _logger.severe("executeTransactionQuery failed", e, stack);
       return TransactionQueryResult(
         isSuccess: false,

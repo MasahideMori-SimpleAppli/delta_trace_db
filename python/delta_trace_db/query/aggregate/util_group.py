@@ -140,21 +140,24 @@ class UtilGroup:
         if d is None:
             raise ValueError(f"Cannot read the value of field '{g.field}' as a date-time.")
         # 区切りに使うタイムゾーンでの日時にする。naive な値は、そのタイムゾーンでの日時そのもの。
-        t = d.astimezone(tz) if UtilValueParse.is_aware(d) else d
-        start_month = g.start_month if g.start_month is not None else 1
-        i = (t.month - start_month + 12) % 12
-        if g.unit == EnumAggregateGroupUnit.day:
-            return UtilGroup._date(t.date())
-        if g.unit == EnumAggregateGroupUnit.week:
-            diff = (t.isoweekday() - (g.week_start if g.week_start is not None else 1) + 7) % 7
-            return UtilGroup._date(t.date() - timedelta(days=diff))
-        if g.unit == EnumAggregateGroupUnit.month:
-            return UtilGroup._month(t.year, t.month)
-        if g.unit == EnumAggregateGroupUnit.quarter:
-            start = t.month - i % 3
-            return f"{UtilGroup._month(t.year, start)}/{UtilGroup._month(t.year, start + 2)}"
-        start = t.month - i
-        return f"{UtilGroup._month(t.year, start)}/{UtilGroup._month(t.year, start + 11)}"
+        try:
+            t = d.astimezone(tz) if UtilValueParse.is_aware(d) else d
+            start_month = g.start_month if g.start_month is not None else 1
+            i = (t.month - start_month + 12) % 12
+            if g.unit == EnumAggregateGroupUnit.day:
+                return UtilGroup._date(t.date())
+            if g.unit == EnumAggregateGroupUnit.week:
+                diff = (t.isoweekday() - (g.week_start if g.week_start is not None else 1) + 7) % 7
+                return UtilGroup._date(t.date() - timedelta(days=diff))
+            if g.unit == EnumAggregateGroupUnit.month:
+                return UtilGroup._month(t.year, t.month)
+            if g.unit == EnumAggregateGroupUnit.quarter:
+                start = t.month - i % 3
+                return f"{UtilGroup._month(t.year, start)}/{UtilGroup._month(t.year, start + 2)}"
+            start = t.month - i
+            return f"{UtilGroup._month(t.year, start)}/{UtilGroup._month(t.year, start + 11)}"
+        except OverflowError:
+            raise ValueError(f"Date-time out of range for field '{g.field}'.") from None
 
     @staticmethod
     def _date(d: date) -> str:

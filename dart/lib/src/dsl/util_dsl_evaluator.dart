@@ -37,6 +37,8 @@ class _DSLObj {
 ///
 /// (ja) DSLの評価用ユーティリティです。
 class UtilDslEvaluator {
+  static const int _maxDepth = 100;
+
   /// (en) It interprets templates written in DSL and merges collection data
   /// according to the template.
   ///
@@ -50,26 +52,33 @@ class UtilDslEvaluator {
   /// * [source] : A list of related items retrieved from each related collection.
   /// The index matches the MergeQueryParams.source.
   /// The item is null if no related item was found.
+  /// * [depth] : Internal recursion depth limit.
   static dynamic run(
     dynamic template,
     Map<String, dynamic> base,
-    List<Map<String, dynamic>?> source,
-  ) {
+    List<Map<String, dynamic>?> source, {
+    int depth = 0,
+  }) {
+    if (depth > _maxDepth) {
+      throw ArgumentError('Exceeded max allowed nesting depth');
+    }
     // Map → 各 value を評価
     if (template is Map<String, dynamic>) {
       final Map<String, dynamic> result = {};
       for (final entry in template.entries) {
-        result[entry.key] = run(entry.value, base, source);
+        result[entry.key] = run(entry.value, base, source, depth: depth + 1);
       }
       return result;
     }
     // List → 各要素を評価
     if (template is List) {
-      return template.map((e) => run(e, base, source)).toList();
+      return template
+          .map((e) => run(e, base, source, depth: depth + 1))
+          .toList();
     }
     // String → DSL として評価
     if (template is String) {
-      return parse(template, base, source);
+      return parse(template, base, source, depth: depth);
     }
     // その他はそのまま
     return template;
@@ -86,11 +95,16 @@ class UtilDslEvaluator {
   /// * [source] : A list of related items retrieved from each related collection.
   /// The index matches the MergeQueryParams.source.
   /// The item is null if no related item was found.
+  /// * [depth] : Internal recursion depth limit.
   static dynamic parse(
     String dsl,
     Map<String, dynamic> base,
-    List<Map<String, dynamic>?> source,
-  ) {
+    List<Map<String, dynamic>?> source, {
+    int depth = 0,
+  }) {
+    if (depth > _maxDepth) {
+      throw ArgumentError('Exceeded max allowed nesting depth');
+    }
     dsl = dsl.trim();
 
     // none
@@ -123,7 +137,10 @@ class UtilDslEvaluator {
     if (dsl.startsWith('[') && dsl.endsWith(']')) {
       final inner = dsl.substring(1, dsl.length - 1);
       // 再帰評価
-      final value = UtilCopy.jsonableDeepCopy(parse(inner, base, source));
+      final value = UtilCopy.jsonableDeepCopy(
+        parse(inner, base, source, depth: depth + 1),
+        depth: depth + 1,
+      );
       return [value];
     }
 
@@ -134,12 +151,16 @@ class UtilDslEvaluator {
       if (bracket == -1) throw FormatException('Invalid DSL path');
       final targetPart = body.substring(0, bracket);
       final pathsPart = body.substring(bracket + 1);
+      final paths = pathsPart
+          .split(',')
+          .map((raw) => raw.trim())
+          .where((p) => p.isNotEmpty)
+          .toList();
+      if (paths.isEmpty) throw FormatException('Invalid DSL path');
       final target = _getTargetCollection(targetPart, base, source);
       if (target == null) return null;
       final Map<String, dynamic> r = UtilCopy.jsonableDeepCopy(target);
-      for (final raw in pathsPart.split(',')) {
-        final path = raw.trim();
-        if (path.isEmpty) continue;
+      for (final path in paths) {
         _removeByDotPath(r, path);
       }
       return r;

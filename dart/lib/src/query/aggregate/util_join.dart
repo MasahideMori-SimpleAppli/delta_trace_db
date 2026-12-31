@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:delta_trace_db/delta_trace_db.dart';
 import 'package:delta_trace_db/src/db/util_non_finite.dart';
+import 'package:delta_trace_db/src/query/util_compare.dart';
 import 'package:delta_trace_db/src/query/util_field.dart';
 
 /// (en) Utilities for the joins of aggregate queries.
@@ -10,6 +11,28 @@ import 'package:delta_trace_db/src/query/util_field.dart';
 /// (ja) aggregateクエリの結合用ユーティリティです。
 /// 結果はPython版と同一になります。
 class UtilJoin {
+  /// (en) Returns the canonical JSON representation of a value, with map keys
+  /// sorted in Unicode code point order, matching Python's json.dumps(..., sort_keys=True).
+  ///
+  /// (ja) マップのキーを Unicode コードポイント順に並べた JSON 表現を返します。
+  /// Python版の json.dumps(..., sort_keys=True) と同一になります。
+  static String jsonKey(dynamic value) =>
+      jsonEncode(_canonicalize(UtilNonFinite.encode(value, strict: false)));
+
+  static dynamic _canonicalize(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      final List<String> keys = value.keys.toList()
+        ..sort(UtilCompare.compareStrings);
+      return <String, dynamic>{
+        for (final String k in keys) k: _canonicalize(value[k]),
+      };
+    }
+    if (value is List) {
+      return <dynamic>[for (final dynamic v in value) _canonicalize(v)];
+    }
+    return value;
+  }
+
   /// (en) Returns new maps in which the joined items are attached to each
   /// item under their aliases. The joins are applied in order, so a later
   /// join can use the fields of an earlier join as its localKey.
@@ -53,7 +76,7 @@ class UtilJoin {
       for (final Map<String, dynamic> s in source) {
         final dynamic v = UtilField.getNestedFieldValue(s, j.foreignKey);
         if (v == null) continue;
-        final String k = jsonEncode(UtilNonFinite.encode(v, strict: false));
+        final String k = jsonKey(v);
         if (index.containsKey(k)) {
           duplicates.add(k);
         } else {
@@ -73,7 +96,7 @@ class UtilJoin {
             "The value of '${j.localKey}' is null (join alias: '${j.alias}').",
           );
         }
-        final String k = jsonEncode(UtilNonFinite.encode(v, strict: false));
+        final String k = jsonKey(v);
         if (duplicates.contains(k)) {
           throw ArgumentError(
             "More than one item in '${j.collection}' has the same "

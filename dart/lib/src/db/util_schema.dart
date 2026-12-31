@@ -74,7 +74,9 @@ class UtilSchema {
         f.types[type] = (f.types[type] ?? 0) + 1;
         if (value is Map<String, dynamic>) {
           scan(value, "$path.");
-        } else if (withExamples && f.isAllValues && value != null) {
+        } else if (withExamples &&
+            (f.isAllValues || f.examples.length < maxExamples) &&
+            value != null) {
           if (value is List) {
             for (final v in value) {
               if (v != null && v is! List && v is! Map) {

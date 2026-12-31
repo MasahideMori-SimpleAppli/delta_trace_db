@@ -2,6 +2,7 @@
 import json
 from typing import Any, Dict, List, Set
 
+from delta_trace_db.db.util_non_finite import UtilNonFinite
 from delta_trace_db.query.aggregate.aggregate_join import AggregateJoin
 from delta_trace_db.query.util_field import UtilField
 
@@ -12,7 +13,7 @@ def _json_key(v: Any) -> str:
 
     (ja) 値の JSON での表現を、Dart版の jsonEncode と同じ形式で返します。
     """
-    return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(UtilNonFinite.encode(v, strict=False), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
 class UtilJoin:

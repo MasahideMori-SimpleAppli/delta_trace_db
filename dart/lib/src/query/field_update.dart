@@ -126,10 +126,16 @@ class FieldUpdate extends CloneableFile {
   static void apply(Map<String, dynamic> item, List<FieldUpdate> updates) {
     for (final FieldUpdate u in updates) {
       final List<String> path = u.field.split(".");
+      // コレクションのリスト(0)と要素(1)の2階層も含めて深さを数える。
+      final int depth = path.length + 1;
+      if (u.type != EnumFieldUpdateType.remove_ &&
+          u.type != EnumFieldUpdateType.removeValues_ &&
+          depth > 100) {
+        throw ArgumentError('Exceeded max allowed nesting depth');
+      }
       final Map<String, dynamic>? parent = _parent(item, u, path);
       if (parent == null) continue;
       final String key = path.last;
-      final int depth = path.length;
       final dynamic old = parent[key];
       switch (u.type) {
         case EnumFieldUpdateType.set_:

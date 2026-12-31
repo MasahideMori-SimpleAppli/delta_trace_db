@@ -773,9 +773,11 @@ class DeltaTraceDatabase(CloneableFile):
                                                   error_message="The query contains a type that is not permitted to be executed within a transaction.")
             # トランザクション付き処理を開始。
             results: List[QueryResult] = []
+            buff: Dict[str, Collection] = {}
+            non_exist_targets: set[str] = set()
             try:
-                buff: Dict[str, Collection] = {}
-                non_exist_targets: set[str] = set()
+                # 先に全ての clone() を完了してからトランザクションモードに切り替えることで、
+                # clone() の途中で例外が起きても他コレクションがトランザクションモードのまま残らないようにする。
                 for i in q.queries:
                     if i.target in buff:
                         continue
@@ -783,10 +785,12 @@ class DeltaTraceDatabase(CloneableFile):
                         t_collection = self.find_collection(i.target)
                         if t_collection is not None:
                             buff[i.target] = t_collection.clone()
-                            # コレクションをトランザクションモードに変更する。
-                            t_collection.change_transaction_mode(True)
                         else:
                             non_exist_targets.add(i.target)
+                for key in buff.keys():
+                    target_col = self.find_collection(key)
+                    if target_col is not None:
+                        target_col.change_transaction_mode(True)
                 try:
                     for i in q.queries:
                         results.append(self.execute_query(i, collection_permissions=collection_permissions))
@@ -814,6 +818,10 @@ class DeltaTraceDatabase(CloneableFile):
                         target_col.notify_listeners()
                 return TransactionQueryResult(is_success=True, results=results)
             except Exception:
+                for key in buff.keys():
+                    target_col = self.find_collection(key)
+                    if target_col is not None:
+                        target_col.change_transaction_mode(False)
                 _logger.error("execute_transaction_query: Transaction failed", exc_info=True)
                 return TransactionQueryResult(is_success=False, results=[], error_message="Unexpected Error")
 

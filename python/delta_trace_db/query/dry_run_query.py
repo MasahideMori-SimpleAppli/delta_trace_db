@@ -32,6 +32,8 @@ class DryRunQuery(CloneableFile):
             so use a small value if the items are large.
         """
         super().__init__()
+        if not isinstance(query, (Query, TransactionQuery)):
+            raise ValueError("query must be a Query or a TransactionQuery.")
         self.query = query
         self.example_limit = example_limit
 

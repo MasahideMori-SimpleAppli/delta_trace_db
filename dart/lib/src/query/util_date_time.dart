@@ -49,7 +49,7 @@ class UtilDateTime {
     final int year = g(1);
     final int month = g(3);
     final int day = g(4);
-    if (month < 1 || month > 12) return null;
+    if (year < 1 || month < 1 || month > 12) return null;
     if (day < 1 || day > DateTime.utc(year, month + 1, 0).day) return null;
     if (g(5) > 23 || g(7) > 59 || g(8) > 59) return null;
     if (g(12) > 23 || g(13) > 59) return null;

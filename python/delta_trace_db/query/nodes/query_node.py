@@ -33,8 +33,10 @@ class QueryNode(ABC):
         """
         pass
 
+    _max_depth = 100
+
     @classmethod
-    def from_dict(cls, src: Dict[str, Any]) -> "QueryNode":
+    def from_dict(cls, src: Dict[str, Any], depth: int = 0) -> "QueryNode":
         """
         (en) Restore this object from the dictionary.
 
@@ -44,7 +46,11 @@ class QueryNode(ABC):
         ----------
         src: Dict[str, Any]
             A dictionary made with to_dict of this class.
+        depth: int
+            Internal recursion depth limit.
         """
+        if depth > cls._max_depth:
+            raise QueryFormatError("QueryNode", None, [], "QueryNode: exceeded max allowed nesting depth.")
         # 遅延インポート
         from delta_trace_db.query.nodes.logical_node import AndNode, OrNode, NotNode
         from delta_trace_db.query.nodes.comparison_node import FieldEquals, FieldNotEquals, FieldGreaterThan, \
@@ -56,11 +62,11 @@ class QueryNode(ABC):
                                                 "QueryNode.type")
         match node_type:
             case EnumNodeType.and_:
-                return AndNode.from_dict(src)
+                return AndNode.from_dict(src, depth=depth)
             case EnumNodeType.or_:
-                return OrNode.from_dict(src)
+                return OrNode.from_dict(src, depth=depth)
             case EnumNodeType.not_:
-                return NotNode.from_dict(src)
+                return NotNode.from_dict(src, depth=depth)
             case EnumNodeType.equals_:
                 return FieldEquals.from_dict(src)
             case EnumNodeType.notEquals_:

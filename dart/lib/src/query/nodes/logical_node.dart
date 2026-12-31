@@ -15,14 +15,19 @@ class AndNode extends QueryNode {
   /// (ja) このオブジェクトを辞書から復元します。
   ///
   /// * [src] : A dictionary made with toDict of this class.
-  factory AndNode.fromDict(Map<String, dynamic> src) {
+  factory AndNode.fromDict(Map<String, dynamic> src, {int depth = 0}) {
     return AndNode(
       QueryFormatError.list<Map<dynamic, dynamic>>(
         src,
         'conditions',
         'QueryNode',
         'a list of maps',
-      ).map((e) => QueryNode.fromDict(Map<String, dynamic>.from(e))).toList(),
+      )
+          .map(
+            (e) =>
+                QueryNode.fromDict(Map<String, dynamic>.from(e), depth: depth + 1),
+          )
+          .toList(),
     );
   }
 
@@ -53,14 +58,19 @@ class OrNode extends QueryNode {
   /// (ja) このオブジェクトを辞書から復元します。
   ///
   /// * [src] : A dictionary made with toDict of this class.
-  factory OrNode.fromDict(Map<String, dynamic> src) {
+  factory OrNode.fromDict(Map<String, dynamic> src, {int depth = 0}) {
     return OrNode(
       QueryFormatError.list<Map<dynamic, dynamic>>(
         src,
         'conditions',
         'QueryNode',
         'a list of maps',
-      ).map((e) => QueryNode.fromDict(Map<String, dynamic>.from(e))).toList(),
+      )
+          .map(
+            (e) =>
+                QueryNode.fromDict(Map<String, dynamic>.from(e), depth: depth + 1),
+          )
+          .toList(),
     );
   }
 
@@ -91,7 +101,7 @@ class NotNode extends QueryNode {
   /// (ja) このオブジェクトを辞書から復元します。
   ///
   /// * [src] : A dictionary made with toDict of this class.
-  factory NotNode.fromDict(Map<String, dynamic> src) {
+  factory NotNode.fromDict(Map<String, dynamic> src, {int depth = 0}) {
     return NotNode(
       QueryNode.fromDict(
         Map<String, dynamic>.from(
@@ -102,6 +112,7 @@ class NotNode extends QueryNode {
             'a map',
           ),
         ),
+        depth: depth + 1,
       ),
     );
   }

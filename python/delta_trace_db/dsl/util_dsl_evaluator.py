@@ -48,8 +48,10 @@ class UtilDslEvaluator:
     (ja) DSLの評価用ユーティリティです。
     """
 
+    _max_depth = 100
+
     @staticmethod
-    def run(template: Any, base: dict, source: list[dict | None]):
+    def run(template: Any, base: dict, source: list[dict | None], depth: int = 0):
         """
         (en) It interprets templates written in DSL and merges collection data
         according to the template.
@@ -69,24 +71,28 @@ class UtilDslEvaluator:
             A list of related items retrieved from each related collection.
             The index matches the MergeQueryParams.source.
             The item is None if no related item was found.
+        depth: int
+            Internal recursion depth limit.
         """
+        if depth > UtilDslEvaluator._max_depth:
+            raise ValueError("Exceeded max allowed nesting depth")
         # dict → 各 value を評価
         if isinstance(template, dict):
             result: dict = {}
             for k, v in template.items():
-                result[k] = UtilDslEvaluator.run(v, base, source)
+                result[k] = UtilDslEvaluator.run(v, base, source, depth=depth + 1)
             return result
         # list → 各要素を評価
         if isinstance(template, list):
-            return [UtilDslEvaluator.run(e, base, source) for e in template]
+            return [UtilDslEvaluator.run(e, base, source, depth=depth + 1) for e in template]
         # str → DSL として評価
         if isinstance(template, str):
-            return UtilDslEvaluator.parse(template, base, source)
+            return UtilDslEvaluator.parse(template, base, source, depth=depth)
         # その他はそのまま
         return template
 
     @staticmethod
-    def parse(dsl: str, base: dict, source: list[dict | None]):
+    def parse(dsl: str, base: dict, source: list[dict | None], depth: int = 0):
         """
         (en) Interprets the DSL and transforms the data.
         This is used internally and should not normally be called externally.
@@ -104,7 +110,11 @@ class UtilDslEvaluator:
             A list of related items retrieved from each related collection.
             The index matches the MergeQueryParams.source.
             The item is None if no related item was found.
+        depth: int
+            Internal recursion depth limit.
         """
+        if depth > UtilDslEvaluator._max_depth:
+            raise ValueError("Exceeded max allowed nesting depth")
         dsl = dsl.strip()
         # none / null
         if dsl in ("none", "null"):
@@ -129,7 +139,10 @@ class UtilDslEvaluator:
         # [N] or [N.xxx]
         if dsl.startswith("[") and dsl.endswith("]"):
             inner = dsl[1:-1]
-            value = UtilCopy.jsonable_deep_copy(UtilDslEvaluator.parse(inner, base, source))
+            value = UtilCopy.jsonable_deep_copy(
+                UtilDslEvaluator.parse(inner, base, source, depth=depth + 1),
+                depth=depth + 1,
+            )
             return [value]
         # popped.N[a.b,c.d]
         if dsl.startswith("popped.") and dsl.endswith("]"):
@@ -139,14 +152,14 @@ class UtilDslEvaluator:
                 raise ValueError("Invalid DSL path")
             target_part = body[:bracket]
             paths_part = body[bracket + 1:]
+            paths = [raw.strip() for raw in paths_part.split(",") if raw.strip()]
+            if not paths:
+                raise ValueError("Invalid DSL path")
             target = UtilDslEvaluator._get_target_collection(target_part, base, source)
             if target is None:
                 return None
             result = UtilCopy.jsonable_deep_copy(target)
-            for raw in paths_part.split(","):
-                path = raw.strip()
-                if not path:
-                    continue
+            for path in paths:
                 UtilDslEvaluator._remove_by_dot_path(result, path)
             return result
         # N or N.xxx

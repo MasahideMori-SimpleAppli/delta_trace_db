@@ -35,6 +35,8 @@ class UtilCopy:
             raise ValueError('Exceeded max allowed nesting depth')
 
         if isinstance(value, dict):
+            if not all(isinstance(k, str) for k in value):
+                raise ValueError('Unsupported key type for JSON deep copy')
             return {k: UtilCopy.jsonable_deep_copy(v, depth=depth + 1) for k, v in value.items()}
         elif isinstance(value, list):
             return [UtilCopy.jsonable_deep_copy(v, depth=depth + 1) for v in value]

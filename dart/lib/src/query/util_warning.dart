@@ -254,13 +254,26 @@ class UtilWarning {
       add("resultFields", q.resultFields ?? []);
     }
     // 直下の項目の名前。"." は区切りではなく、名前の一部になる。
+    List<Map<String, dynamic>> csvItems(String? csvText) {
+      if (csvText == null) return const [];
+      try {
+        return UtilCsv.toItems(csvText);
+      } on CsvFormatError {
+        return const [];
+      }
+    }
+
     final Map<String, String> tops = switch (q.type) {
       EnumQueryType.update || EnumQueryType.updateOne => {
         for (final k in (q.overrideData ?? {}).keys) k: "overrideData",
       },
-      EnumQueryType.add || EnumQueryType.addCsv || EnumQueryType.upsert => {
+      EnumQueryType.add || EnumQueryType.upsert => {
         for (final item in q.addData ?? <Map<String, dynamic>>[])
           for (final k in item.keys) k: "addData",
+      },
+      EnumQueryType.addCsv => {
+        for (final item in q.addData ?? csvItems(q.csvText))
+          for (final k in item.keys) k: "csvText",
       },
       EnumQueryType.conformToTemplate => {
         for (final k in (q.template ?? {}).keys) k: "template",

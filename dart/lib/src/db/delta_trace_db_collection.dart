@@ -90,9 +90,26 @@ class Collection extends CloneableFile {
   /// srcはコピーされるため、復元後にこのオブジェクトを変更してもsrcは変わりません。
   ///
   /// * [src] : A dictionary made with toDict of this class.
+  ///
+  /// Throws on [FormatException] if the [src] is invalid format.
   Collection.fromDict(Map<String, dynamic> src) {
-    _data = UtilNonFinite.decodeItems(src["data"]);
-    _serialNum = src.containsKey("serialNum") ? src["serialNum"] : 0;
+    final dynamic rawData = src.containsKey("data") ? src["data"] : [];
+    if (rawData is! List || rawData.any((e) => e is! Map<String, dynamic>)) {
+      throw FormatException(
+        "Invalid format: 'data' should be a List<Map<String, dynamic>>.",
+      );
+    }
+    final dynamic serialNum = src.containsKey("serialNum")
+        ? src["serialNum"]
+        : 0;
+    if (serialNum is! int) {
+      throw FormatException("Invalid format: 'serialNum' should be an int.");
+    }
+    // NaN などを表す辞書の1段を深さに数えないように、数値に戻してから調べる。
+    _data = (UtilCopy.jsonableDeepCopy(UtilNonFinite.decodeItems(rawData))
+            as List)
+        .cast<Map<String, dynamic>>();
+    _serialNum = serialNum;
   }
 
   @override
@@ -753,6 +770,9 @@ class Collection extends CloneableFile {
   ) {
     List<Map<String, dynamic>> r = preR;
     if (q.limit == null) return r;
+    if (q.limit! < 0) {
+      throw ArgumentError("limit must be 0 or greater.");
+    }
     if (q.offset == null && q.startAfter == null && q.endBefore != null) {
       return r.length > q.limit! ? r.sublist(r.length - q.limit!) : r;
     }

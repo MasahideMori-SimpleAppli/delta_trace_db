@@ -14,10 +14,16 @@ class UtilNonFinite:
     (en) Utilities for storing NaN, Infinity and -Infinity in JSON, which has
     no notation for them. They are converted to a dict such as
     ``{"$float": "NaN"}`` by to_dict and converted back to a float by from_dict.
+    Note: A regular dict of the exact form ``{"$float": "NaN"}``,
+    ``{"$float": "Infinity"}``, or ``{"$float": "-Infinity"}`` is reserved as
+    this marker and will be decoded as a float after serialization.
     The results are identical to the Dart version.
 
     (ja) JSON に表記が無い NaN、Infinity、-Infinity を保存するためのユーティリティです。
     to_dict で ``{"$float": "NaN"}`` のような辞書に変換し、from_dict で小数に戻します。
+    注意: ``{"$float": "NaN"}``、``{"$float": "Infinity"}``、``{"$float": "-Infinity"}``
+    と完全に一致する通常の辞書はマーカーとして予約されており、シリアライズ後の復元時に
+    小数として解釈されます。
     結果はDart版と同一になります。
     """
 
@@ -34,15 +40,16 @@ class UtilNonFinite:
         value : Any
             The conversion target.
         strict : bool
-            If true, raises ValueError on unsupported types and excessive depth,
+            If true, raises ValueError on unsupported types,
             the same as UtilCopy.jsonable_deep_copy.
             If false, values of unsupported types are returned as they are.
+            Excessive nesting depth always raises ValueError.
         depth : int
             This is an internal parameter to limit recursive calls.
         """
         if isinstance(value, float) and not math.isfinite(value):
             return {_MARKER: "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"}
-        if strict and depth > _MAX_DEPTH:
+        if depth > _MAX_DEPTH:
             raise ValueError('Exceeded max allowed nesting depth')
         if isinstance(value, dict):
             return {k: UtilNonFinite.encode(v, strict, depth + 1) for k, v in value.items()}
@@ -51,7 +58,7 @@ class UtilNonFinite:
         return UtilCopy.jsonable_deep_copy(value) if strict else value
 
     @staticmethod
-    def decode(value: Any) -> Any:
+    def decode(value: Any, depth: int = 0) -> Any:
         """
         (en) Returns a copy of a value in which the dicts made by encode are
         converted back to non-finite numbers.
@@ -62,19 +69,25 @@ class UtilNonFinite:
         ----------
         value : Any
             The conversion target.
+        depth : int
+            This is an internal parameter to limit recursive calls.
         """
         if isinstance(value, dict):
             if len(value) == 1:
                 name = value.get(_MARKER)
                 if isinstance(name, str) and name in _VALUES:
                     return _VALUES[name]
-            return UtilNonFinite.decode_map(value)
+            if depth > _MAX_DEPTH:
+                raise ValueError('Exceeded max allowed nesting depth')
+            return UtilNonFinite.decode_map(value, depth=depth)
+        if depth > _MAX_DEPTH:
+            raise ValueError('Exceeded max allowed nesting depth')
         if isinstance(value, list):
-            return [UtilNonFinite.decode(v) for v in value]
+            return [UtilNonFinite.decode(v, depth=depth + 1) for v in value]
         return value
 
     @staticmethod
-    def decode_map(value: Any) -> Any:
+    def decode_map(value: Any, depth: int = 0) -> Any:
         """
         (en) Applies decode to each value of a dict that is always a dict, such
         as an item. Other values are returned as they are.
@@ -86,8 +99,12 @@ class UtilNonFinite:
         ----------
         value : Any
             The conversion target.
+        depth : int
+            This is an internal parameter to limit recursive calls.
         """
-        return {k: UtilNonFinite.decode(v) for k, v in value.items()} if isinstance(value, dict) else value
+        if depth > _MAX_DEPTH:
+            raise ValueError('Exceeded max allowed nesting depth')
+        return {k: UtilNonFinite.decode(v, depth=depth + 1) for k, v in value.items()} if isinstance(value, dict) else value
 
     @staticmethod
     def decode_items(items: Any) -> Any:
@@ -103,4 +120,4 @@ class UtilNonFinite:
         items : Any
             The items.
         """
-        return [UtilNonFinite.decode_map(i) for i in items] if isinstance(items, list) else items
+        return [UtilNonFinite.decode_map(i, depth=1) for i in items] if isinstance(items, list) else items

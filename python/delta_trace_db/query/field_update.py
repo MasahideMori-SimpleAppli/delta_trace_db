@@ -117,6 +117,10 @@ class FieldUpdate(CloneableFile):
         for u in updates:
             t = u.type.name
             path = u.field.split(".")
+            # コレクションのリスト(0)と要素(1)の2階層も含めて深さを数える。
+            depth = len(path) + 1
+            if t not in ("remove_", "removeValues_") and depth > 100:
+                raise ValueError("Exceeded max allowed nesting depth")
             d = item
             for i, k in enumerate(path[:-1]):
                 v = d.get(k)
@@ -130,7 +134,7 @@ class FieldUpdate(CloneableFile):
                 d = v
             if d is None:
                 continue
-            k, depth = path[-1], len(path)
+            k = path[-1]
             if t == "set_":
                 d[k] = UtilCopy.jsonable_deep_copy(u.value, depth)
             elif t == "remove_":

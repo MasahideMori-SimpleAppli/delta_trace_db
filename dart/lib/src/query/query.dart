@@ -359,10 +359,12 @@ class Query extends CloneableFile {
     bool checksItems,
   ) {
     final List<dynamic>? v = _value(src, key, kind);
-    if (checksItems && v != null && !v.every((e) => e is T)) {
+    if (v == null) return null;
+    if (!checksItems) return null;
+    if (!v.every((e) => e is T)) {
       throw _wrongKind(key, kind);
     }
-    return v?.cast<T>();
+    return v.cast<T>();
   }
 
   static QueryFormatError _wrongKind(String key, String kind) =>

@@ -83,7 +83,7 @@ class UtilSchema:
                 f.types[type_] = f.types.get(type_, 0) + 1
                 if type_ == "map":
                     scan(value, path + ".")
-                elif with_examples and f.is_all_values and value is not None:
+                elif with_examples and (f.is_all_values or len(f.examples) < _MAX_EXAMPLES) and value is not None:
                     if type_ == "list":
                         for e in value:
                             t = UtilSchema.type_name(e)

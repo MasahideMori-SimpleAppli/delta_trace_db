@@ -49,10 +49,12 @@ class UtilCompare:
         value: Any
             The value to look for.
         """
-        # 大半の値は、高速な in だけで判定が終わる。
-        if value not in values:
-            return False
-        return isinstance(value, str) or any(UtilCompare.equals(v, value) for v in values)
+        # 繰り返し走査できるコレクションでは、高速な in だけで大半の判定が終わる。
+        if isinstance(values, (list, tuple, set, frozenset)):
+            if value not in values:
+                return False
+            return isinstance(value, str) or any(UtilCompare.equals(v, value) for v in values)
+        return any(UtilCompare.equals(v, value) for v in values)
 
     @staticmethod
     def is_orderable(a: Any, b: Any) -> bool:

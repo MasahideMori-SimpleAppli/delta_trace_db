@@ -19,12 +19,23 @@ abstract class QueryNode {
   /// toDictを連鎖的に呼び出すようにしてください。
   Map<String, dynamic> toDict();
 
+  static const int _maxDepth = 100;
+
   /// (en) Restore this object from the dictionary.
   ///
   /// (ja) このオブジェクトを辞書から復元します。
   ///
   /// * [src] : A dictionary made with toDict of this class.
-  static QueryNode fromDict(Map<String, dynamic> src) {
+  /// * [depth] : Internal recursion depth limit.
+  static QueryNode fromDict(Map<String, dynamic> src, {int depth = 0}) {
+    if (depth > _maxDepth) {
+      throw QueryFormatError(
+        'QueryNode',
+        null,
+        [],
+        'QueryNode: exceeded max allowed nesting depth.',
+      );
+    }
     final EnumNodeType nodeType = QueryFormatError.parseEnum(
       EnumNodeType.values,
       QueryFormatError.require(src, 'type', 'QueryNode'),
@@ -32,11 +43,11 @@ abstract class QueryNode {
     );
     switch (nodeType) {
       case EnumNodeType.and_:
-        return AndNode.fromDict(src);
+        return AndNode.fromDict(src, depth: depth);
       case EnumNodeType.or_:
-        return OrNode.fromDict(src);
+        return OrNode.fromDict(src, depth: depth);
       case EnumNodeType.not_:
-        return NotNode.fromDict(src);
+        return NotNode.fromDict(src, depth: depth);
       case EnumNodeType.equals_:
         return FieldEquals.fromDict(src);
       case EnumNodeType.notEquals_:

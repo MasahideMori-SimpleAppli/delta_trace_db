@@ -80,20 +80,20 @@ class UtilQuery {
   /// each joined collection is also required.
   /// A copyCollection query requires the search or searchOne permission on
   /// the target, and the copyCollection permission on the new collection.
-  /// If skipDuplicateKeys is specified, the search or searchOne permission on
-  /// the target is also required.
-  /// If denyRegex of the target's permission is true, a queryNode that contains
-  /// FieldMatchesRegex is not permitted.
+  /// If skipDuplicateKeys is specified, or for an upsert query, the search or
+  /// searchOne permission on the target is also required.
+  /// If denyRegex of the target's or a joined collection's permission is true,
+  /// a queryNode that contains FieldMatchesRegex is not permitted.
   ///
   /// (ja) 対象クエリに関するコレクションの操作権限をチェックし、問題なければtrueを返します。
   /// 結合を含む aggregate クエリでは、結合する各コレクションの search または
   /// searchOne の権限も必要です。
   /// copyCollection クエリでは、複製元の search または searchOne の権限と、
   /// 複製先の copyCollection の権限が必要です。
-  /// skipDuplicateKeys を指定した場合は、対象の search または searchOne の
-  /// 権限も必要です。
-  /// 対象の権限の denyRegex が true の場合、FieldMatchesRegex を含む queryNode は
-  /// 許可されません。
+  /// skipDuplicateKeys を指定した場合や upsert クエリでは、対象の search または
+  /// searchOne の権限も必要です。
+  /// 対象または結合先の権限の denyRegex が true の場合、FieldMatchesRegex を含む
+  /// queryNode は許可されません。
   ///
   /// * [q] : The query you want to look up.
   /// * [collectionPermissions] : The permissions of the user performing
@@ -154,14 +154,19 @@ class UtilQuery {
             return false;
           }
           if (p.denyRegex && _hasRegex(q.queryNode)) return false;
-          // 重複の有無から既存の値を推測できるため、読み取り権限が必要。
-          if (q.skipDuplicateKeys != null &&
+          // 重複の有無や既存データ返却から既存の値を推測・取得できるため、読み取り権限が必要。
+          if ((q.skipDuplicateKeys != null || q.type == EnumQueryType.upsert) &&
               !canRead(q.target, collectionPermissions)) {
             return false;
           }
-          // aggregate の結合先は読み取り権限が必要。
+          // aggregate の結合先は読み取り権限が必要。結合先の denyRegex も尊重する。
+          final bool hasRegex = _hasRegex(q.queryNode);
           for (final AggregateJoin j in q.joins ?? []) {
             if (!canRead(j.collection, collectionPermissions)) return false;
+            if ((collectionPermissions[j.collection]?.denyRegex ?? false) &&
+                hasRegex) {
+              return false;
+            }
           }
           return true;
         }

@@ -9,6 +9,7 @@ from delta_trace_db.query.nodes.comparison_node import (
 from delta_trace_db.query.nodes.enum_value_type import EnumValueType
 from delta_trace_db.query.nodes.logical_node import AndNode, OrNode, NotNode
 from delta_trace_db.query.query import Query
+from delta_trace_db.query.util_csv import CsvFormatError, UtilCsv
 from delta_trace_db.query.util_field import UtilField
 from delta_trace_db.query.util_name import UtilName
 
@@ -177,8 +178,16 @@ class UtilWarning:
         tops: Dict[str, str] = {}
         if q.type in (T.update, T.updateOne):
             tops = {k: "overrideData" for k in q.override_data or {}}
-        elif q.type in (T.add, T.addCsv, T.upsert):
+        elif q.type in (T.add, T.upsert):
             tops = {k: "addData" for item in q.add_data or [] for k in item}
+        elif q.type == T.addCsv:
+            csv_items = q.add_data
+            if csv_items is None and isinstance(q.csv_text, str):
+                try:
+                    csv_items = UtilCsv.to_items(q.csv_text)
+                except CsvFormatError:
+                    csv_items = []
+            tops = {k: "csvText" for item in csv_items or [] for k in item}
         elif q.type == T.conformToTemplate:
             tops = {k: "template" for k in q.template or {}}
         elif q.type == T.renameField and q.rename_before is not None:
